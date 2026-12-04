@@ -119,13 +119,6 @@
     <link rel="dns-prefetch" href="https://kpzancwkmbhnuqbnqrii.supabase.co" />
     <link
       rel="preload"
-      as="image"
-      href="/logo-sm.png"
-      type="image/png"
-      fetchpriority="high"
-    />
-    <link
-      rel="preload"
       as="style"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     />
@@ -497,6 +490,7 @@
           display: block !important;
           position: static !important;
           width: 100% !important;
+          box-sizing: border-box !important;
           padding: 0 !important;
           margin: 0 !important;
         }
@@ -524,9 +518,9 @@
 
         @page {
           size: letter portrait;
-          margin: 0.5in;
+          margin: 1in;
           @bottom-center {
-            content: "KM100 Skills and Training Center, Inc. — Page "
+            content: "Inventory Management System — Page "
               counter(page) " of " counter(pages);
             font-size: 8pt;
             color: #666;
@@ -562,134 +556,8 @@
         </p>
       </div>
     </noscript>
-    <div id="root" class="h-full">
-      <!-- Institutional Pre-loader Splash Screen (Replaced by React on mount) -->
-      <div
-        id="initial-loading"
-        style="
-          position: fixed;
-          inset: 0;
-          width: 100%;
-          height: 100dvh;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          background-color: #ffffff;
-          font-family:
-            &quot;Plus Jakarta Sans&quot;,
-            system-ui,
-            -apple-system,
-            sans-serif;
-          text-align: center;
-          padding: 24px;
-          box-sizing: border-box;
-          overflow: hidden;
-          z-index: 9999;
-          user-select: none;
-          -webkit-user-select: none;
-        "
-      >
-        <!-- Institutional Top Accent Line -->
-        <div
-          style="
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: linear-gradient(
-              90deg,
-              #b45309 0%,
-              #ea580c 50%,
-              #f59e0b 100%
-            );
-          "
-        ></div>
-
-        <!-- Institutional Brand Header with KM100 Official Emblem (Centered & Fully Adaptive) -->
-        <div
-          style="
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            width: 100%;
-            max-width: 900px;
-            padding: 0 16px;
-          "
-        >
-          <img
-            src="/logo-sm.png"
-            width="72"
-            height="72"
-            alt="KM100 Official Emblem"
-            style="
-              width: clamp(52px, 8vw, 72px);
-              height: clamp(52px, 8vw, 72px);
-              border-radius: 50%;
-              object-fit: contain;
-              margin-bottom: clamp(12px, 2vh, 18px);
-              filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.08));
-              flex-shrink: 0;
-            "
-          />
-
-          <h1
-            class="splash-title"
-            style="
-              margin: 0;
-              color: #0f172a;
-              font-size: clamp(1.15rem, 2.2vw, 1.75rem);
-              font-weight: 800;
-              letter-spacing: -0.025em;
-              line-height: 1.25;
-            "
-          >
-            KM100 SKILLS AND TRAINING CENTER, INC.
-          </h1>
-          <p
-            style="
-              margin: clamp(6px, 1.2vh, 10px) 0 0 0;
-              color: #64748b;
-              font-size: clamp(0.8rem, 1.4vw, 0.95rem);
-              font-weight: 500;
-              font-family: &quot;DM Sans&quot;, system-ui, sans-serif;
-              letter-spacing: -0.01em;
-              line-height: 1.4;
-            "
-          >
-            Property Custody &amp; Inventory Management System
-          </p>
-        </div>
-
-        <!-- Uiverse.io Scrolling Loader (Adaptive Across All Devices) -->
-        <div
-          class="uiverse-scrolling-loader"
-          style="margin-top: clamp(32px, 5vh, 52px)"
-        >
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-text"><span>Loading</span></div>
-          <div class="uiverse-line"></div>
-        </div>
-      </div>
-    </div>
+    <div id="root" class="h-full"></div>
 
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      // Institutional safety fallback: ensure preloader never hangs
-      setTimeout(function () {
-        var el = document.getElementById("initial-loading");
-        if (el) el.remove();
-      }, 1500);
-    </script>
   </body>
 </html>

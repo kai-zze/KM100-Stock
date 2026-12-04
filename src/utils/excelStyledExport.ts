@@ -5,7 +5,6 @@ import {
   Room,
   normalizeFacilityId,
 } from "../types/inventory";
-import { KM100_LOGO_BASE64 } from "../data/logoBase64";
 import { normalizeStatus } from "./status";
 import { makeUniqueSheetName, sanitizeFormulaCell } from "./spreadsheetSafety";
 
@@ -174,33 +173,6 @@ function cellText(
   return sanitizeFormulaCell(String(value));
 }
 
-async function loadLogoBase64(): Promise<string | null> {
-  try {
-    const response = await fetch("/logo.png");
-    if (response.ok) {
-      const blob = await response.blob();
-      return await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = String(reader.result || "");
-          resolve(result.replace(/^data:image\/[a-zA-Z0-9.+_-]+;base64,/, ""));
-        };
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(blob);
-      });
-    }
-  } catch {
-    // Fall back to bundled base64 logo
-  }
-  if (KM100_LOGO_BASE64) {
-    return KM100_LOGO_BASE64.replace(
-      /^data:image\/[a-zA-Z0-9.+_-]+;base64,/,
-      "",
-    );
-  }
-  return null;
-}
-
 export interface StyledExportOptions {
   mode: "multi" | "current";
   rooms: Room[];
@@ -221,7 +193,7 @@ export async function exportInventoryToStyledExcel(
   const columnCount = exportColumns.length;
   const lastLetter = columnLetter(columnCount);
   const roomNames = new Map(rooms.map((room) => [room.id, room.name]));
-  const logo = await loadLogoBase64();
+  const logo: string | null = null;
 
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "KM100 Skills and Training Center, Inc";

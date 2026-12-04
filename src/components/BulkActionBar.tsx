@@ -6,6 +6,7 @@ import {
   Tag,
   FileSpreadsheet,
   CheckCircle2,
+  QrCode,
 } from "lucide-react";
 import { Room } from "../types/inventory";
 import { STATUS_OPTIONS } from "../utils/status";
@@ -17,11 +18,21 @@ interface Props {
   onMove: (roomId: string) => void;
   onSetStatus: (status: string) => void;
   onExportExcel?: () => void;
+  onPrintQrSheet?: () => void;
   onDelete: () => void;
 }
 
 export const BulkActionBar: React.FC<Props> = React.memo(
-  ({ count, rooms, onClear, onMove, onSetStatus, onExportExcel, onDelete }) => {
+  ({
+    count,
+    rooms,
+    onClear,
+    onMove,
+    onSetStatus,
+    onExportExcel,
+    onPrintQrSheet,
+    onDelete,
+  }) => {
     if (count === 0) return null;
 
     return (
@@ -31,7 +42,7 @@ export const BulkActionBar: React.FC<Props> = React.memo(
         aria-label="Bulk actions for selected inventory items"
       >
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-700 text-white font-bold text-xs tabular-nums shadow-sm whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary-700 text-white font-bold text-xs tabular-nums shadow-sm whitespace-nowrap">
             <CheckCircle2 size={13} />
             {count.toLocaleString()} Selected
           </span>
@@ -49,7 +60,7 @@ export const BulkActionBar: React.FC<Props> = React.memo(
           <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
             <ArrowRight
               size={14}
-              className="text-amber-700 dark:text-amber-400 shrink-0"
+              className="text-primary-700 dark:text-primary-400 shrink-0"
             />
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-300">
               Move to:
@@ -76,7 +87,7 @@ export const BulkActionBar: React.FC<Props> = React.memo(
           <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
             <Tag
               size={14}
-              className="text-amber-700 dark:text-amber-400 shrink-0"
+              className="text-primary-700 dark:text-primary-400 shrink-0"
             />
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-300">
               Status:
@@ -99,6 +110,18 @@ export const BulkActionBar: React.FC<Props> = React.memo(
               ))}
             </select>
           </div>
+
+          {onPrintQrSheet && (
+            <button
+              type="button"
+              onClick={onPrintQrSheet}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
+              title="Print all selected QR labels on one sheet"
+            >
+              <QrCode size={13} />
+              <span className="hidden sm:inline">Print QR Sheet</span>
+            </button>
+          )}
 
           {onExportExcel && (
             <button
@@ -125,7 +148,7 @@ export const BulkActionBar: React.FC<Props> = React.memo(
           <button
             type="button"
             onClick={onClear}
-            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg cursor-pointer"
             title="Dismiss selection"
             aria-label="Dismiss selection"
           >

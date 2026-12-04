@@ -41,7 +41,7 @@ class InstitutionalErrorBoundary extends (React.Component as any) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 font-sans text-slate-900">
           <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4 text-center">
-            <div className="w-12 h-12 mx-auto rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xl">
+            <div className="w-12 h-12 mx-auto rounded-full bg-caution-100 text-caution-700 flex items-center justify-center font-bold text-xl">
               !
             </div>
             <h2 className="text-lg font-heading font-bold text-slate-900">
@@ -68,7 +68,7 @@ class InstitutionalErrorBoundary extends (React.Component as any) {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="flex-1 py-2 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-xs font-semibold text-white transition-colors"
+                className="flex-1 py-2 px-3 rounded-xl bg-primary-700 hover:bg-primary-800 text-xs font-semibold text-white transition-colors"
               >
                 Reset Cache &amp; Reload
               </button>

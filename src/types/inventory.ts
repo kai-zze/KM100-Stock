@@ -29,9 +29,78 @@ export interface Facility {
   name: string;
   shortName: string;
   fullName: string;
-  description: string;
+  description?: string;
   badgeClass?: string;
   isSystem?: boolean;
+  // Per-tenant brand identity
+  logo?: string;
+  accent?: string;
+  accentStrong?: string;
+  accentSoft?: string;
+  accentInk?: string;
+}
+
+export interface TenantAccent {
+  accent: string;
+  strong: string;
+  soft: string;
+  ink: string;
+}
+
+export const PLATFORM_ACCENT: TenantAccent = {
+  accent: "#f58220",
+  strong: "#b45309",
+  soft: "#fdf0e3",
+  ink: "#7a3a06",
+};
+
+// Distinct accent for the Property Custodian when viewing all facilities.
+// Kept separate from every facility palette so the cross-facility scope is
+// immediately recognizable.
+export const CUSTODIAN_ALL_FACILITIES_ACCENT: TenantAccent = {
+  accent: "#334155",
+  strong: "#1e293b",
+  soft: "#f1f5f9",
+  ink: "#0f172a",
+};
+
+export function getFacilityPrintName(facility?: Facility | null): string {
+  if (!facility) return "";
+  const key = `${facility.id} ${facility.code}`.toLowerCase();
+  if (key.includes("fac-km100-stc") || key.includes("km100"))
+    return "KM100 Skills and Training Center, Inc.";
+  if (key.includes("petc")) return "KM100 Private Emission Training Center";
+  if (key.includes("knoah") || facility.code.toLowerCase() === "km")
+    return "Knoah Mari";
+  if (key.includes("red-goose") || facility.code.toLowerCase() === "rg")
+    return "Red Goose";
+  return facility.fullName || facility.name;
+}
+export function getFacilityLogo(facility?: Facility | null): string {
+  if (!facility) return "";
+  // Cloud-loaded facilities may not carry a logo, so fall back to the known
+  // default logo by id/code. Facilities without any logo show an initials
+  // fallback instead of the legacy platform logo.
+  const known =
+    DEFAULT_FACILITIES.find((f) => f.id === facility.id) ||
+    DEFAULT_FACILITIES.find((f) => f.code === facility.code);
+  return facility.logo || known?.logo || "";
+}
+
+export function getFacilityAccent(facility?: Facility | null): TenantAccent {
+  if (!facility) return PLATFORM_ACCENT;
+  // Cloud-loaded facilities may not carry accent fields, so fall back to the
+  // known default palette by id/code before using the platform accent.
+  const known =
+    DEFAULT_FACILITIES.find((f) => f.id === facility.id) ||
+    DEFAULT_FACILITIES.find((f) => f.code === facility.code);
+  return {
+    accent: facility.accent || known?.accent || PLATFORM_ACCENT.accent,
+    strong:
+      facility.accentStrong || known?.accentStrong || PLATFORM_ACCENT.strong,
+    soft: facility.accentSoft || known?.accentSoft || PLATFORM_ACCENT.soft,
+    ink: facility.accentInk || known?.accentInk || PLATFORM_ACCENT.ink,
+  };
 }
 
 export const DEFAULT_FACILITIES: Facility[] = [
@@ -44,8 +113,13 @@ export const DEFAULT_FACILITIES: Facility[] = [
     description:
       "Vocational labs, computer rooms & technical training workshops",
     badgeClass:
-      "text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-800",
+      "text-primary-800 bg-primary-50 border-primary-200 dark:text-primary-300 dark:bg-primary-950/60 dark:border-primary-800",
     isSystem: true,
+    logo: "/logos/km100.png",
+    accent: "#f58220",
+    accentStrong: "#b45309",
+    accentSoft: "#fdf0e3",
+    accentInk: "#7a3a06",
   },
   {
     id: "fac-petc",
@@ -57,6 +131,11 @@ export const DEFAULT_FACILITIES: Facility[] = [
       "Emission testing lanes, diagnostic calibration & LTO compliance",
     badgeClass:
       "text-blue-800 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-800",
+    logo: "/logos/petc.png",
+    accent: "#1e3a8a",
+    accentStrong: "#172554",
+    accentSoft: "#eff6ff",
+    accentInk: "#1e3a8a",
   },
   {
     id: "fac-knoah-mari",
@@ -67,6 +146,11 @@ export const DEFAULT_FACILITIES: Facility[] = [
     description: "Heritage café, espresso bar, artisan baking & event venue",
     badgeClass:
       "text-emerald-800 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-800",
+    logo: "/logos/knoah-mari.png",
+    accent: "#3e8b94",
+    accentStrong: "#2f6e76",
+    accentSoft: "#e6f4f1",
+    accentInk: "#24545a",
   },
   {
     id: "fac-red-goose",
@@ -78,6 +162,11 @@ export const DEFAULT_FACILITIES: Facility[] = [
       "Restaurant dining floor, commercial grill, bar & cold storage",
     badgeClass:
       "text-rose-800 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/60 dark:border-rose-800",
+    logo: "/logos/red-goose.png",
+    accent: "#e02b2b",
+    accentStrong: "#b91c1c",
+    accentSoft: "#fef2f2",
+    accentInk: "#991b1b",
   },
 ];
 
@@ -171,6 +260,28 @@ export function getFacility(
   };
 }
 
+export function isKm100Facility(facility?: Facility | null): boolean {
+  if (!facility) return false;
+  return (
+    facility.id === DEFAULT_FACILITY_ID ||
+    (facility.code || "").trim().toUpperCase() === "KM100" ||
+    /km100/i.test(facility.name || "")
+  );
+}
+
+/**
+ * The equipment borrowing workflow belongs exclusively to KM100 Skills and
+ * Training Center, Inc. "All Facilities" is the KM100-centric default view,
+ * so it keeps access; selecting any other company hides the feature.
+ */
+export function facilitySupportsBorrowing(
+  selectedFacilityId?: string | null,
+  facilities: Facility[] = DEFAULT_FACILITIES,
+): boolean {
+  if (!selectedFacilityId || selectedFacilityId === "ALL") return true;
+  return isKm100Facility(getFacility(selectedFacilityId, facilities));
+}
+
 // Canonical statuses used across seed data, default columns, badges, and dashboard.
 // 'Deffective' (misspelling) is accepted in legacy data but normalized to 'Defective'.
 export const ITEM_STATUSES: ItemStatus[] = [
@@ -196,6 +307,12 @@ export interface InventoryItem {
   remarks?: string;
   deployedTo?: string;
   deployedLocation?: string;
+  barcode?: string;
+  isBatch?: boolean;
+  batchCode?: string;
+  batchQuantity?: number;
+  expirationDate?: string;
+  serialNumber?: string;
   [key: string]: any;
   createdAt: string;
   updatedAt: string;
@@ -208,13 +325,14 @@ export interface Room {
   facility?: FacilityId | string;
 }
 
-export type UserRole = "admin" | "staff";
+export type UserRole = "admin" | "staff" | "instructor" | "student";
 
 export interface AppUser {
   id: string;
   email: string;
   role: UserRole;
   fullName?: string;
+  facilityId?: FacilityId;
 }
 
 export interface AppBackup {
@@ -224,4 +342,126 @@ export interface AppBackup {
   rooms: Room[];
   columns: ColumnDefinition[];
   items: InventoryItem[];
+}
+
+// ── Pre- and Post-Inventory Audits ───────────────────────────────────────────
+export type AuditPhaseType = "pre" | "post";
+export type AuditPhaseStatus = "pending" | "in_progress" | "completed";
+
+export interface AuditStaffMember {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+}
+
+export interface AuditItemEntry {
+  itemId: string;
+  itemName: string;
+  category: string;
+  roomId: string;
+  roomName: string;
+  units?: string;
+  expectedQty: number;
+  expectedStatus: ItemStatus;
+  countedQty: number | null;
+  countedStatus: ItemStatus | null;
+  notes?: string;
+  verifiedAt?: string;
+}
+
+export interface AuditPhaseRecord {
+  status: AuditPhaseStatus;
+  assignedStaffId: string;
+  assignedStaffName: string;
+  assignedStaffEmail: string;
+  scheduledAt: string;
+  startedAt?: string;
+  completedAt?: string;
+  entries: AuditItemEntry[];
+  remarks?: string;
+}
+
+export interface AuditSession {
+  id: string;
+  title: string;
+  facilityId: string;
+  roomId: string;
+  roomName: string;
+  trainingStartDate: string;
+  trainingEndDate?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  preInventory: AuditPhaseRecord;
+  postInventory: AuditPhaseRecord;
+}
+
+// ── Inventory History Logs & Analytics ──────────────────────────────────────
+export type InventoryLogAction = "created" | "updated" | "deleted";
+
+export interface InventoryLogEntry {
+  id: string;
+  itemId: string;
+  itemName: string;
+  facilityId: string;
+  roomId: string;
+  action: InventoryLogAction;
+  previousQty: number;
+  newQty: number;
+  qtyDelta: number;
+  timestamp: string;
+}
+
+// ── Equipment Borrowing & Ticket System ─────────────────────────────────────
+export type BorrowTicketStatus =
+  | "pending_instructor"
+  | "approved"
+  | "borrowed"
+  | "returned"
+  | "overdue"
+  | "rejected";
+
+export interface BorrowTicket {
+  id: string;
+  ticketNumber: string;
+  itemId: string;
+  itemName: string;
+  facilityId: string;
+  roomId: string;
+  roomName: string;
+  quantity: number;
+  units?: string;
+  studentName: string;
+  studentIdNumber?: string;
+  studentEmail?: string;
+  instructorName: string;
+  instructorEmail: string;
+  purpose: string;
+  expectedReturnAt: string;
+  status: BorrowTicketStatus;
+  requestedAt: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  borrowedAt?: string;
+  returnedAt?: string;
+  rejectedReason?: string;
+  updatedAt: string;
+}
+
+export type CustodianNotificationType =
+  "approved_borrow" | "item_returned" | "item_overdue";
+
+export interface CustodianNotification {
+  id: string;
+  ticketId: string;
+  ticketNumber: string;
+  type: CustodianNotificationType;
+  title: string;
+  message: string;
+  itemName: string;
+  studentName: string;
+  roomName: string;
+  createdAt: string;
+  read: boolean;
 }

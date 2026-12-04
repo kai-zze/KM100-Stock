@@ -331,16 +331,7 @@ export const SplashAssembly3D: React.FC<SplashAssembly3DProps> = ({
             transformStyle: "preserve-3d",
             transform: "translateZ(5px)",
           }}
-        >
-          <img
-            src="/logo.png"
-            alt="KM100 Master Badge"
-            className="h-full w-full object-contain rounded-full"
-            style={{
-              filter: "drop-shadow(0 15px 30px rgba(0, 0, 0, 0.7))",
-            }}
-          />
-        </div>
+        />
 
         {/* ============================================================== */}
         {/* METALLIC / GLOSSY LIGHT SHEEN SWEEP OVER ASSEMBLED BADGE       */}
@@ -371,18 +362,16 @@ export const SplashAssembly3D: React.FC<SplashAssembly3DProps> = ({
           KM100 SKILLS AND TRAINING CENTER, INC.
         </h2>
 
-        <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-500">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
-          <span>
-            Precision Property Custody &bull; Official Inventory System
-          </span>
-        </div>
-
         <div
           className="pt-2 flex justify-center w-full overflow-hidden"
           aria-hidden="true"
         >
-          <ScrollingLoader text="Loading" textColor="#f8fafc" />
+          <ScrollingLoader
+            text="Loading"
+            className="scale-[0.4]"
+            textColor="#f8fafc"
+            accentColor="#f37021"
+          />
         </div>
       </div>
     </div>

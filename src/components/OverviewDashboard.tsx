@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Layers, Plus } from "lucide-react";
+import { AlertTriangle, ChevronDown, Layers, Plus, QrCode } from "lucide-react";
 import {
   Room,
   InventoryItem,
+  InventoryLogEntry,
   Facility,
   DEFAULT_FACILITIES,
   getFacility,
 } from "../types/inventory";
+import { InventoryBarChart } from "./InventoryBarChart";
 import {
   isNeedsAttention,
   isOutOfStockOrEmpty,
@@ -19,8 +21,10 @@ interface Props {
   roomItemCounts: Record<string, { unique: number; totalQty: number }>;
   onSelectRoom: (roomId: string) => void;
   onAddItem: (roomId?: string) => void;
+  onOpenBarcodeScanner?: () => void;
   selectedFacilityId?: string;
   facilities?: Facility[];
+  inventoryLogs?: InventoryLogEntry[];
 }
 
 function cleanRoomDescription(desc?: string): string {
@@ -41,8 +45,10 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
     roomItemCounts,
     onSelectRoom,
     onAddItem,
+    onOpenBarcodeScanner,
     selectedFacilityId = "ALL",
     facilities = DEFAULT_FACILITIES,
+    inventoryLogs = [],
   }) => {
     const [isEmptyRoomsExpanded, setIsEmptyRoomsExpanded] =
       useState<boolean>(false);
@@ -61,6 +67,19 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
       return { activeRooms: active, emptyRooms: empty };
     }, [rooms, roomItemCounts]);
 
+    const itemsByRoomId = useMemo(() => {
+      const grouped = new Map<string, InventoryItem[]>();
+      for (const item of items) {
+        const roomItems = grouped.get(item.roomId);
+        if (roomItems) {
+          roomItems.push(item);
+        } else {
+          grouped.set(item.roomId, [item]);
+        }
+      }
+      return grouped;
+    }, [items]);
+
     return (
       <div className="border-b border-slate-200 bg-slate-50/60 px-3 py-4 dark:border-slate-800 dark:bg-slate-950/60 sm:px-4 sm:py-5 lg:px-6 lg:py-6">
         <div className="w-full space-y-4 sm:space-y-5">
@@ -72,26 +91,42 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                   ? "All Facilities"
                   : `${getFacility(selectedFacilityId, facilities).name} Facility`}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:mt-1 sm:text-sm md:text-base">
-                {selectedFacilityId === "ALL"
-                  ? `Enterprise property custody across ${facilities.map((f) => f.shortName || f.name).join(", ")}.`
-                  : getFacility(selectedFacilityId, facilities).description}
-              </p>
             </div>
 
             <div
               className="animate-enter flex items-center gap-2"
               style={{ animationDelay: "40ms" }}
             >
+              {onOpenBarcodeScanner && (
+                <button
+                  type="button"
+                  onClick={onOpenBarcodeScanner}
+                  className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 shadow-sm transition-all hover:bg-amber-100/80 dark:hover:bg-amber-950/50 sm:px-4 sm:py-2.5 sm:text-sm"
+                >
+                  <QrCode size={16} /> Scan QR Code
+                </button>
+              )}
               <button
                 id="tour-add-item-overview"
                 onClick={() => onAddItem()}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-amber-600/20 transition-all hover:bg-amber-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-500/25 active:scale-[0.98] sm:px-4 sm:py-2.5 sm:text-sm"
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-md bg-primary-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-primary-600/20 transition-all hover:bg-primary-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.98] sm:px-4 sm:py-2.5 sm:text-sm"
               >
                 <Plus size={16} /> Add item
               </button>
             </div>
           </div>
+
+          {/* Monthly & Yearly Inventory Bar Graph */}
+          <InventoryBarChart
+            items={items}
+            logs={inventoryLogs}
+            facilityLabel={
+              selectedFacilityId === "ALL"
+                ? "All Facilities"
+                : getFacility(selectedFacilityId, facilities).shortName ||
+                  getFacility(selectedFacilityId, facilities).name
+            }
+          />
 
           {/* Status Strip & Legend */}
           <div className="space-y-4">
@@ -99,7 +134,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
               <h3 className="font-heading flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
                 <Layers
                   size={17}
-                  className="text-amber-700 dark:text-amber-400"
+                  className="text-primary-700 dark:text-primary-400"
                 />
                 Rooms
               </h3>
@@ -109,7 +144,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
             </div>
 
             {rooms.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-8 text-center">
+              <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-8 text-center">
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                   No rooms yet
                 </p>
@@ -127,9 +162,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                         unique: 0,
                         totalQty: 0,
                       };
-                      const roomItems = items.filter(
-                        (item) => item.roomId === room.id,
-                      );
+                      const roomItems = itemsByRoomId.get(room.id) || [];
                       const needsAttentionCount =
                         roomItems.filter(isNeedsAttention).length;
                       const lowStockCount = roomItems.filter(
@@ -157,7 +190,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                       return (
                         <div
                           key={room.id}
-                          className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                          className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                         >
                           <div>
                             <div className="mb-3 flex items-start justify-between gap-2">
@@ -176,7 +209,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                             </div>
 
                             <div className="mb-3 grid grid-cols-2 gap-2">
-                              <div className="flex flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/90 py-3 px-2 text-center dark:border-slate-800 dark:bg-slate-800/80 shadow-sm">
+                              <div className="flex flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200/80 bg-slate-50/90 py-3 px-2 text-center dark:border-slate-800 dark:bg-slate-800/80 shadow-sm">
                                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                                   Items
                                 </p>
@@ -193,7 +226,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                                   {counts.unique.toLocaleString()}
                                 </p>
                               </div>
-                              <div className="flex flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/90 py-3 px-2 text-center dark:border-slate-800 dark:bg-slate-800/80 shadow-sm">
+                              <div className="flex flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200/80 bg-slate-50/90 py-3 px-2 text-center dark:border-slate-800 dark:bg-slate-800/80 shadow-sm">
                                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                                   Units
                                 </p>
@@ -231,7 +264,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                                   </span>
                                 )}
                                 {lowStockCount > 0 && (
-                                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-100 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300 whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-caution-100 bg-caution-50 px-2.5 py-1 text-xs font-bold text-caution-700 dark:border-caution-900/50 dark:bg-caution-950/40 dark:text-caution-300 whitespace-nowrap">
                                     <AlertTriangle size={12} />
                                     {lowStockCount.toLocaleString()} low
                                   </span>
@@ -246,7 +279,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                             <button
                               type="button"
                               onClick={() => onSelectRoom(room.id)}
-                              className="cursor-pointer text-xs font-bold text-slate-700 transition-colors hover:text-amber-700 hover:underline focus:outline-none focus-visible:underline dark:text-slate-300 dark:hover:text-amber-400"
+                              className="cursor-pointer text-xs font-bold text-slate-700 transition-colors hover:text-primary-700 hover:underline focus:outline-none focus-visible:underline dark:text-slate-300 dark:hover:text-primary-400"
                               title={`View ${room.name} items`}
                               aria-label={`View ${room.name} items`}
                             >
@@ -266,18 +299,18 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                       type="button"
                       onClick={() => setIsEmptyRoomsExpanded((prev) => !prev)}
                       aria-expanded={isEmptyRoomsExpanded}
-                      className="w-full flex items-center justify-between p-3 sm:px-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-all cursor-pointer text-left group"
+                      className="w-full flex items-center justify-between p-3 sm:px-4 rounded-lg border border-dashed border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-all cursor-pointer text-left group"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <h4 className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
                           Empty rooms ({emptyRooms.length})
                         </h4>
-                        <span className="hidden sm:inline text-xs text-slate-400 dark:text-slate-500">
+                        <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
                           &middot; Ready for equipment registration
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0 text-xs font-semibold text-slate-500 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
+                      <div className="flex items-center gap-1.5 shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400 group-hover:text-primary-700 dark:group-hover:text-primary-400 transition-colors">
                         <span>
                           {isEmptyRoomsExpanded ? "Hide" : "Show rooms"}
                         </span>
@@ -295,13 +328,13 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                         {emptyRooms.map((room) => (
                           <div
                             key={room.id}
-                            className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3 text-left transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/60"
+                            className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-3 text-left transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/60"
                           >
                             <div className="min-w-0 flex-1">
                               <p className="text-xs font-semibold leading-snug text-slate-800 dark:text-slate-200 sm:text-sm">
                                 {room.name}
                               </p>
-                              <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                                 Empty
                               </p>
                             </div>
@@ -310,7 +343,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                               <button
                                 type="button"
                                 onClick={() => onSelectRoom(room.id)}
-                                className="cursor-pointer px-1 py-1 text-xs font-bold text-slate-700 transition-colors hover:text-amber-700 hover:underline focus:outline-none focus-visible:underline dark:text-slate-300 dark:hover:text-amber-400"
+                                className="cursor-pointer px-1 py-1 text-xs font-bold text-slate-700 transition-colors hover:text-primary-700 hover:underline focus:outline-none focus-visible:underline dark:text-slate-300 dark:hover:text-primary-400"
                                 title={`View ${room.name}`}
                                 aria-label={`View ${room.name}`}
                               >
@@ -319,13 +352,13 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                               <button
                                 type="button"
                                 onClick={() => onAddItem(room.id)}
-                                className="shadow-sm flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
+                                className="shadow-sm flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-primary-400 hover:bg-primary-50 hover:text-primary-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-primary-600 dark:hover:bg-primary-950/40 dark:hover:text-primary-300"
                                 title={`Add equipment to ${room.name}`}
                                 aria-label={`Add equipment to ${room.name}`}
                               >
                                 <Plus
                                   size={13}
-                                  className="text-amber-600 dark:text-amber-400"
+                                  className="text-primary-600 dark:text-primary-400"
                                 />
                                 <span>Add item</span>
                               </button>

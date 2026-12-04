@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ColumnDefinition, ColumnType } from "../types/inventory";
+import { DEFAULT_CATEGORY_OPTIONS } from "../data/defaultData";
 import {
   Sliders,
   X,
@@ -19,19 +20,6 @@ interface Props {
   onSave: (newColumns: ColumnDefinition[]) => void;
 }
 
-const DEFAULT_CATEGORY_OPTIONS = [
-  "Tools",
-  "Deployed",
-  "Consumables and Maintenance",
-  "Peripherals and Storage",
-  "PC Hardware and Components",
-  "Diagnostic and Testing",
-  "Cables and Connectors",
-  "Networking Equipment",
-  "Operating System and Software",
-  "Books and References",
-];
-
 const DEFAULT_UNIT_OPTIONS = ["pcs", "case", "box", "bag", "set", "roll"];
 const DEFAULT_STATUS_OPTIONS = [
   "Working",
@@ -49,12 +37,6 @@ const ensureColumnOptions = (cols: ColumnDefinition[]): ColumnDefinition[] => {
         col.options && col.options.length > 0
           ? [...col.options]
           : [...DEFAULT_CATEGORY_OPTIONS];
-      if (
-        !currentOpts.includes("Deployed") &&
-        !currentOpts.includes("Deploy")
-      ) {
-        currentOpts.splice(1, 0, "Deployed");
-      }
       return { ...col, options: currentOpts };
     }
     if (
@@ -312,7 +294,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
         {/* Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/70 dark:bg-slate-800/40">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 shrink-0">
+            <div className="p-2 rounded-xl bg-primary-100 dark:bg-primary-950/80 text-primary-800 dark:text-primary-300 border border-primary-200/80 dark:border-primary-800/60 shrink-0">
               <Sliders size={18} />
             </div>
             <div className="min-w-0">
@@ -330,7 +312,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -352,7 +334,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
               <h4 className="font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider text-[11px]">
                 Active Table Columns ({localCols.length})
               </h4>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 Click &ldquo;Configure&rdquo; on any column to edit choices or
                 data types
               </span>
@@ -368,7 +350,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                     key={col.id}
                     className={`rounded-xl border transition-all duration-150 overflow-hidden ${
                       isExpanded
-                        ? "border-amber-500/70 bg-white dark:bg-slate-900 shadow-sm ring-1 ring-amber-500/20"
+                        ? "border-primary-500/70 bg-white dark:bg-slate-900 shadow-sm ring-1 ring-primary-500/20"
                         : "border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-700"
                     }`}
                   >
@@ -379,13 +361,13 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                         {/* Mobile Row 1: Index Number + Type Badge + Options Count + Core Tag + Delete Button */}
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="w-5 text-center font-mono text-slate-400 font-bold text-xs shrink-0">
+                            <span className="w-5 text-center font-mono text-slate-500 dark:text-slate-400 font-bold text-xs shrink-0">
                               {idx + 1}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider shrink-0 ${
                                 col.type === "dropdown"
-                                  ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800"
+                                  ? "bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-300 border border-primary-200/80 dark:border-primary-800"
                                   : col.type === "number"
                                     ? "bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800"
                                     : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
@@ -399,7 +381,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                               </span>
                             )}
                             {col.isSystem && (
-                              <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold italic shrink-0 whitespace-nowrap">
+                              <span className="text-[10px] text-primary-700 dark:text-primary-400 font-semibold italic shrink-0 whitespace-nowrap">
                                 Core
                               </span>
                             )}
@@ -433,7 +415,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                 (e.target as HTMLInputElement).blur();
                               }
                             }}
-                            className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                            className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                           />
                         </div>
 
@@ -446,7 +428,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                             }
                             className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                               isExpanded
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                ? "bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300"
                                 : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                             }`}
                             title="Configure column options and settings"
@@ -486,7 +468,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
 
                       {/* Desktop Layout (hidden md:flex): Single clean horizontal row */}
                       <div className="hidden md:flex md:items-center md:gap-2 md:flex-1 md:min-w-0">
-                        <span className="w-5 text-center font-mono text-slate-400 font-bold shrink-0 text-xs">
+                        <span className="w-5 text-center font-mono text-slate-500 dark:text-slate-400 font-bold shrink-0 text-xs">
                           {idx + 1}
                         </span>
                         <input
@@ -502,7 +484,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                               (e.target as HTMLInputElement).blur();
                             }
                           }}
-                          className="px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40 flex-1 min-w-0"
+                          className="px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/40 flex-1 min-w-0"
                         />
                       </div>
 
@@ -511,7 +493,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider shrink-0 ${
                               col.type === "dropdown"
-                                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800"
+                                ? "bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-300 border border-primary-200/80 dark:border-primary-800"
                                 : col.type === "number"
                                   ? "bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800"
                                   : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
@@ -525,7 +507,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                             </span>
                           )}
                           {col.isSystem && (
-                            <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold italic shrink-0 whitespace-nowrap">
+                            <span className="text-[10px] text-primary-700 dark:text-primary-400 font-semibold italic shrink-0 whitespace-nowrap">
                               Core
                             </span>
                           )}
@@ -539,7 +521,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                             }
                             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                               isExpanded
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                ? "bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300"
                                 : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                             }`}
                             title="Configure column options and settings"
@@ -609,7 +591,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                   onClick={() => updateColumnType(col.id, t)}
                                   className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold capitalize border transition-all cursor-pointer ${
                                     col.type === t
-                                      ? "bg-amber-700 text-white border-amber-700 shadow-xs"
+                                      ? "bg-primary-700 text-white border-primary-700 shadow-xs"
                                       : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
                                   }`}
                                 >
@@ -625,7 +607,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                 type="checkbox"
                                 checked={!!col.required}
                                 onChange={() => toggleColumnRequired(col.id)}
-                                className="h-4 w-4 rounded border-slate-300 text-amber-700 focus:ring-amber-500 cursor-pointer"
+                                className="h-4 w-4 rounded border-slate-300 text-primary-700 focus:ring-primary-500 cursor-pointer"
                               />
                               <span>
                                 Mandatory field (Required during entry)
@@ -641,7 +623,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                               <span className="font-bold text-[11px] uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                                 <Tag
                                   size={13}
-                                  className="text-amber-700 dark:text-amber-400"
+                                  className="text-primary-700 dark:text-primary-400"
                                 />
                                 Dropdown Choices Content ({options.length})
                               </span>
@@ -652,7 +634,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                     ? setBulkEditColId(null)
                                     : openBulkEdit(col)
                                 }
-                                className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-primary-700 dark:text-primary-400 hover:underline cursor-pointer"
                               >
                                 {bulkEditColId === col.id
                                   ? "← Return to Tag List"
@@ -661,7 +643,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                             </div>
 
                             {bulkEditColId === col.id ? (
-                              <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-950 border border-amber-200 dark:border-amber-900/60">
+                              <div className="space-y-2 p-3 rounded-xl bg-white dark:bg-slate-950 border border-primary-200 dark:border-primary-900/60">
                                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
                                   Edit choices as comma-separated list:
                                 </label>
@@ -671,7 +653,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                   onChange={(e) =>
                                     setBulkEditText(e.target.value)
                                   }
-                                  className="w-full p-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                                  className="w-full p-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                                   placeholder="Option 1, Option 2, Option 3..."
                                 />
                                 <div className="flex justify-end gap-2">
@@ -685,7 +667,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                   <button
                                     type="button"
                                     onClick={() => applyBulkEdit(col.id)}
-                                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-amber-700 text-white hover:bg-amber-800 shadow-xs"
+                                    className="px-3 py-1 rounded-lg text-xs font-semibold bg-primary-700 text-white hover:bg-primary-800 shadow-xs"
                                   >
                                     Apply Choices
                                   </button>
@@ -711,7 +693,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                         addOptionToColumn(col.id);
                                       }
                                     }}
-                                    className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                                    className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/40"
                                   />
                                   <button
                                     type="button"
@@ -719,7 +701,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                     disabled={
                                       !(newOptionInputs[col.id] || "").trim()
                                     }
-                                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-700 hover:bg-amber-800 text-white disabled:opacity-40 transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-primary-700 hover:bg-primary-800 text-white disabled:opacity-40 transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
                                   >
                                     <Plus size={13} />
                                     <span>Add Choice</span>
@@ -744,7 +726,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                             e.target.value,
                                           )
                                         }
-                                        className="flex-1 px-1.5 py-0.5 text-xs bg-transparent border-0 font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500 rounded"
+                                        className="flex-1 px-1.5 py-0.5 text-xs bg-transparent border-0 font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 rounded"
                                       />
                                       <button
                                         type="button"
@@ -752,7 +734,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                                           deleteOptionFromColumn(col.id, optIdx)
                                         }
                                         disabled={options.length <= 1}
-                                        className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-30 transition-colors cursor-pointer"
+                                        className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-30 transition-colors cursor-pointer"
                                         title={
                                           options.length <= 1
                                             ? "Minimum 1 option required"
@@ -775,7 +757,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                               : "freeform text strings"}
                             . To specify fixed choices or categories, change its
                             data type to{" "}
-                            <span className="font-bold text-amber-700 dark:text-amber-400">
+                            <span className="font-bold text-primary-700 dark:text-primary-400">
                               Dropdown
                             </span>{" "}
                             above.
@@ -792,9 +774,9 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
           {/* Add New Custom Column Section */}
           <form
             onSubmit={handleAddColumn}
-            className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 space-y-3"
+            className="p-4 rounded-xl bg-primary-50/60 dark:bg-primary-950/30 border border-primary-200 dark:border-primary-900/60 space-y-3"
           >
-            <h4 className="font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+            <h4 className="font-bold text-primary-900 dark:text-primary-300 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
               <Plus size={13} /> Add New Custom Column to Schema
             </h4>
 
@@ -808,7 +790,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                   placeholder="e.g. Serial Number, Supplier, Barcode"
                   value={newColLabel}
                   onChange={(e) => setNewColLabel(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40 font-medium"
+                  className="w-full px-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/40 font-medium"
                 />
               </div>
 
@@ -849,7 +831,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                   type="checkbox"
                   checked={newColRequired}
                   onChange={(e) => setNewColRequired(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-amber-700 focus:ring-amber-500 cursor-pointer shrink-0"
+                  className="h-4 w-4 rounded border-slate-300 text-primary-700 focus:ring-primary-500 cursor-pointer shrink-0"
                 />
                 <span>Required field during item entry</span>
               </label>
@@ -857,7 +839,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
               <button
                 type="submit"
                 disabled={!newColLabel.trim()}
-                className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-amber-700 hover:bg-amber-800 text-white disabled:opacity-40 transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold bg-primary-700 hover:bg-primary-800 text-white disabled:opacity-40 transition-colors shadow-sm cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Plus size={13} />
                 <span>Insert Column to Schema</span>
@@ -882,7 +864,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleSave}
-              className="flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs font-bold bg-amber-700 hover:bg-amber-800 text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
+              className="flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs font-bold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
             >
               <Check size={14} />
               <span>Save Column Layout</span>

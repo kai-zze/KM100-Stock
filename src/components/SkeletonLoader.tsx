@@ -55,7 +55,7 @@ export const DashboardSkeleton: React.FC = () => {
             </div>
 
             {/* "+ Add item" Button */}
-            <SkeletonBone className="h-9 sm:h-10 w-28 rounded-xl bg-amber-700/40 dark:bg-amber-700/30" />
+            <SkeletonBone className="h-9 sm:h-10 w-28 rounded-xl bg-primary-700/40 dark:bg-primary-700/30" />
           </div>
         </div>
 
@@ -382,7 +382,7 @@ export const ModalSkeleton: React.FC<{ size?: "sm" | "md" | "lg" }> = ({
         {/* Footer Buttons */}
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
           <SkeletonBone className="h-9 w-20" rounded="xl" />
-          <SkeletonBone className="h-9 w-28 rounded-xl bg-amber-700/40 dark:bg-amber-700/30" />
+          <SkeletonBone className="h-9 w-28 rounded-xl bg-primary-700/40 dark:bg-primary-700/30" />
         </div>
       </div>
     </div>

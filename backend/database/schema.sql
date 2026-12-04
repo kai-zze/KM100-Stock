@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email TEXT NOT NULL UNIQUE,
     full_name TEXT,
-    role TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('admin', 'staff')),
+    role TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('admin', 'staff', 'instructor')),
+    facility_id TEXT NOT NULL DEFAULT 'fac-km100-stc',
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -101,8 +102,10 @@ CREATE POLICY "Allow users insert own profile" ON public.profiles
     FOR INSERT TO authenticated WITH CHECK (
         auth.uid() = id
         AND (
-            role = 'staff'
-            OR (role = 'admin' AND NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'admin'))
+            (role = 'staff' AND facility_id IN ('fac-km100-stc', 'fac-petc', 'fac-knoah-mari', 'fac-red-goose'))
+            OR (role = 'instructor' AND facility_id = 'fac-km100-stc')
+            OR (role = 'admin' AND facility_id = 'fac-km100-stc'
+                AND NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'admin'))
         )
     );
 
@@ -113,6 +116,7 @@ CREATE POLICY "Allow users update own profile" ON public.profiles
     WITH CHECK (
         auth.uid() = id
         AND role IS NOT DISTINCT FROM (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+        AND facility_id IS NOT DISTINCT FROM (SELECT p.facility_id FROM public.profiles p WHERE p.id = auth.uid())
     );
 
 -- 0.1 Automatic Profile Creation Trigger on Sign-Up (auth.users -> public.profiles)
@@ -121,18 +125,27 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 DECLARE
     requested_role TEXT := COALESCE(new.raw_user_meta_data->>'role', 'staff');
+    requested_facility TEXT := COALESCE(new.raw_user_meta_data->>'facility_id', 'fac-km100-stc');
     assigned_role TEXT := 'staff';
 BEGIN
-    IF requested_role = 'admin' AND NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'admin') THEN
-        assigned_role := 'admin';
+    IF requested_facility NOT IN ('fac-km100-stc', 'fac-petc', 'fac-knoah-mari', 'fac-red-goose') THEN
+        requested_facility := 'fac-km100-stc';
     END IF;
 
-    INSERT INTO public.profiles (id, email, full_name, role)
+    IF requested_role = 'admin' AND requested_facility = 'fac-km100-stc'
+       AND NOT EXISTS (SELECT 1 FROM public.profiles WHERE role = 'admin') THEN
+        assigned_role := 'admin';
+    ELSIF requested_role = 'instructor' AND requested_facility = 'fac-km100-stc' THEN
+        assigned_role := 'instructor';
+    END IF;
+
+    INSERT INTO public.profiles (id, email, full_name, role, facility_id)
     VALUES (
         new.id,
         new.email,
         COALESCE(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-        assigned_role
+        assigned_role,
+        requested_facility
     )
     ON CONFLICT (id) DO UPDATE SET
         email = EXCLUDED.email,

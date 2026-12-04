@@ -45,9 +45,11 @@ export const UserProfileModal: React.FC<Props> = ({
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  // Institutional Passkey state (Admin only) - keep input empty by default
-  const [passkey, setPasskey] = useState("");
-  const [showPasskey, setShowPasskey] = useState(false);
+  // Role passkey state (Admin only) - keep inputs empty by default
+  const [staffPasskey, setStaffPasskey] = useState("");
+  const [instructorPasskey, setInstructorPasskey] = useState("");
+  const [showStaffPasskey, setShowStaffPasskey] = useState(false);
+  const [showInstructorPasskey, setShowInstructorPasskey] = useState(false);
   const [passkeyErrorMsg, setPasskeyErrorMsg] = useState("");
   const [passkeySuccessMsg, setPasskeySuccessMsg] = useState("");
 
@@ -62,8 +64,10 @@ export const UserProfileModal: React.FC<Props> = ({
       setShowConfirmPassword(false);
       setErrorMsg("");
       setSuccessMsg("");
-      setPasskey("");
-      setShowPasskey(false);
+      setStaffPasskey("");
+      setInstructorPasskey("");
+      setShowStaffPasskey(false);
+      setShowInstructorPasskey(false);
       setPasskeyErrorMsg("");
       setPasskeySuccessMsg("");
     }
@@ -164,41 +168,62 @@ export const UserProfileModal: React.FC<Props> = ({
     setPasskeyErrorMsg("");
     setPasskeySuccessMsg("");
 
-    const current = getInstitutionalPasskeys();
-    const newPasskey = passkey.trim() || current.passkey;
+    const nextStaff = staffPasskey.trim();
+    const nextInstructor = instructorPasskey.trim();
 
-    if (!passkey.trim()) {
-      setPasskeyErrorMsg("Please enter a new passkey to update.");
+    if (!nextStaff && !nextInstructor) {
+      setPasskeyErrorMsg(
+        "Enter a new Staff or Training Instructor passkey to update.",
+      );
+      return;
+    }
+    if (nextStaff && nextStaff.length < 6) {
+      setPasskeyErrorMsg("Staff passkey must be at least 6 characters.");
+      return;
+    }
+    if (nextInstructor && nextInstructor.length < 6) {
+      setPasskeyErrorMsg(
+        "Training Instructor passkey must be at least 6 characters.",
+      );
       return;
     }
 
-    if (passkey.trim().length < 6) {
+    const current = getInstitutionalPasskeys();
+    const effectiveStaff = nextStaff || current.staffPasskey;
+    const effectiveInstructor = nextInstructor || current.instructorPasskey;
+    if (
+      effectiveStaff.replace(/[-\s]/g, "").toLowerCase() ===
+      effectiveInstructor.replace(/[-\s]/g, "").toLowerCase()
+    ) {
       setPasskeyErrorMsg(
-        "Institutional passkey must be at least 6 characters.",
+        "Staff and Training Instructor passkeys must be different.",
       );
       return;
     }
 
     const res = updateInstitutionalPasskeys({
-      passkey: newPasskey,
+      staffPasskey: nextStaff || undefined,
+      instructorPasskey: nextInstructor || undefined,
     });
 
     if (res.success) {
-      setPasskey("");
+      setStaffPasskey("");
+      setInstructorPasskey("");
       setPasskeySuccessMsg(
-        "Institutional passkey updated successfully! New registrations will require this passkey.",
+        "Role passkeys updated successfully! New Staff and Training Instructor registrations will require these passkeys.",
       );
     } else {
-      setPasskeyErrorMsg(res.error || "Failed to update passkey.");
+      setPasskeyErrorMsg(res.error || "Failed to update passkeys.");
     }
   };
 
   const handleResetPasskeys = () => {
     resetInstitutionalPasskeys();
-    setPasskey("");
+    setStaffPasskey("");
+    setInstructorPasskey("");
     setPasskeyErrorMsg("");
     setPasskeySuccessMsg(
-      "Passkey restored to institutional default (KM100-2026).",
+      "Passkeys restored to defaults (Staff: KM100-STAFF-2026, Instructor: KM100-INSTRUCTOR-2026).",
     );
   };
 
@@ -213,7 +238,7 @@ export const UserProfileModal: React.FC<Props> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400">
+            <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400">
               {activeTab === "passkeys" ? (
                 <KeyRound size={18} />
               ) : (
@@ -226,12 +251,12 @@ export const UserProfileModal: React.FC<Props> = ({
                 className="text-base font-heading font-bold text-slate-900 dark:text-white leading-tight"
               >
                 {activeTab === "passkeys"
-                  ? "Security Passkey"
+                  ? "Role Passkeys"
                   : "Account Settings"}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {activeTab === "passkeys"
-                  ? "Manage the institutional authorization passkey for registration"
+                  ? "Manage the separate Staff and Training Instructor registration passkeys"
                   : "Update your display name and security credentials"}
               </p>
             </div>
@@ -239,7 +264,7 @@ export const UserProfileModal: React.FC<Props> = ({
           <button
             onClick={onClose}
             aria-label="Close profile settings"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -248,7 +273,7 @@ export const UserProfileModal: React.FC<Props> = ({
         {/* User Identity Info */}
         <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+            <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
               Signed-in Email
             </div>
             <div className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">
@@ -258,14 +283,14 @@ export const UserProfileModal: React.FC<Props> = ({
           <span
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${
               currentUser.role === "admin"
-                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+                ? "bg-primary-100 text-primary-800 dark:bg-primary-950/80 dark:text-primary-300"
                 : "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200"
             }`}
           >
             {currentUser.role === "admin" ? (
               <Shield
                 size={13}
-                className="text-amber-700 dark:text-amber-400"
+                className="text-primary-700 dark:text-primary-400"
               />
             ) : (
               <User size={13} />
@@ -318,11 +343,11 @@ export const UserProfileModal: React.FC<Props> = ({
                 size={13}
                 className={
                   activeTab === "passkeys"
-                    ? "text-amber-700 dark:text-amber-400"
-                    : "text-slate-400"
+                    ? "text-primary-700 dark:text-primary-400"
+                    : "text-slate-500 dark:text-slate-400"
                 }
               />
-              <span>Institutional Passkey</span>
+              <span>Role Passkeys</span>
             </button>
           </div>
         )}
@@ -342,7 +367,7 @@ export const UserProfileModal: React.FC<Props> = ({
             {successMsg && (
               <div
                 role="status"
-                className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2"
+                className="p-3 bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-900/50 rounded-xl text-xs font-semibold text-primary-800 dark:text-primary-300 flex items-center gap-2"
               >
                 <CheckCircle2 size={16} />
                 <span>{successMsg}</span>
@@ -364,19 +389,19 @@ export const UserProfileModal: React.FC<Props> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="e.g. Property Custodian"
-                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-slate-100 transition-colors"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
                 />
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
                 <div className="font-semibold text-slate-700 dark:text-slate-300 mb-0.5 flex items-center gap-1.5">
-                  <Lock size={14} className="text-amber-700" />
+                  <Lock size={14} className="text-primary-700" />
                   <span>Change Personal Password</span>
-                  <span className="text-xs font-normal text-slate-400">
+                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
                     (optional)
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 mb-3">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                   Leave blank to keep your current password. For security,
                   changing your password will automatically sign you out so you
                   can sign in with your new password.
@@ -394,12 +419,12 @@ export const UserProfileModal: React.FC<Props> = ({
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Create a strong password"
-                        className="w-full pl-3 pr-10 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-slate-100 transition-colors"
+                        className="w-full pl-3 pr-10 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((p) => !p)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-600 cursor-pointer"
                         title={showPassword ? "Hide password" : "Show password"}
                       >
                         {showPassword ? (
@@ -421,7 +446,7 @@ export const UserProfileModal: React.FC<Props> = ({
                                 index < metRequirements
                                   ? isPasswordMet
                                     ? "bg-emerald-600"
-                                    : "bg-amber-500"
+                                    : "bg-primary-500"
                                   : "bg-slate-200 dark:bg-slate-700"
                               }`}
                             />
@@ -436,9 +461,9 @@ export const UserProfileModal: React.FC<Props> = ({
                               className={`flex items-center gap-1.5 text-xs transition-colors ${
                                 item.met
                                   ? isPasswordMet
-                                    ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                                    : "text-amber-800 dark:text-amber-300 font-semibold"
-                                  : "text-slate-400 dark:text-slate-500"
+                                    ? "text-emerald-700 dark:text-emerald-400 font-semibold"
+                                    : "text-primary-800 dark:text-primary-300 font-semibold"
+                                  : "text-slate-500 dark:text-slate-400"
                               }`}
                             >
                               {item.met ? (
@@ -446,8 +471,8 @@ export const UserProfileModal: React.FC<Props> = ({
                                   size={13}
                                   className={`shrink-0 ${
                                     isPasswordMet
-                                      ? "text-emerald-600 dark:text-emerald-400"
-                                      : "text-amber-700 dark:text-amber-400"
+                                      ? "text-emerald-700 dark:text-emerald-400"
+                                      : "text-primary-700 dark:text-primary-400"
                                   }`}
                                 />
                               ) : (
@@ -472,12 +497,12 @@ export const UserProfileModal: React.FC<Props> = ({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Re-enter your new password"
-                        className="w-full pl-3 pr-10 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-slate-100 transition-colors"
+                        className="w-full pl-3 pr-10 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((p) => !p)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-600 cursor-pointer"
                         title={
                           showConfirmPassword
                             ? "Hide password"
@@ -496,7 +521,7 @@ export const UserProfileModal: React.FC<Props> = ({
                     {confirmPassword && (
                       <div className="mt-1.5">
                         {passwordsMatch ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-800 dark:text-primary-300">
                             <Check size={13} /> Passwords match
                           </span>
                         ) : (
@@ -525,7 +550,7 @@ export const UserProfileModal: React.FC<Props> = ({
                     isLoading ||
                     (newPassword ? !isPasswordMet || !passwordsMatch : false)
                   }
-                  className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-700 hover:bg-amber-800 text-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isLoading ? "Saving..." : "Save Changes"}
                 </button>
@@ -534,24 +559,24 @@ export const UserProfileModal: React.FC<Props> = ({
           </>
         )}
 
-        {/* Tab 2: Institutional Security Passkey (Admin Only) */}
+        {/* Tab 2: Role Passkeys (Admin Only) */}
         {activeTab === "passkeys" && currentUser.role === "admin" && (
           <form
             onSubmit={handleSavePasskeys}
             className="space-y-4 text-xs sm:text-sm"
           >
             {/* Security Explanation */}
-            <div className="p-3 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+            <div className="p-3 bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/80 dark:border-primary-800/60 rounded-xl text-xs text-primary-900 dark:text-primary-200 flex items-start gap-2.5">
               <ShieldCheck
                 size={16}
-                className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                className="text-primary-700 dark:text-primary-400 shrink-0 mt-0.5"
               />
               <div className="leading-relaxed">
-                <p className="font-semibold">Institutional Passkey Authority</p>
-                <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                  As Property Custodian, only you have authority to view and
-                  change the single institutional authorization passkey required
-                  for personnel to register accounts on this system.
+                <p className="font-semibold">Role Passkey Authority</p>
+                <p className="text-[11px] text-primary-800/90 dark:text-primary-300/90 mt-0.5">
+                  As Property Custodian, you control separate registration
+                  passkeys for Staff and Training Instructor. You can change
+                  either passkey at any time.
                 </p>
               </div>
             </div>
@@ -563,48 +588,102 @@ export const UserProfileModal: React.FC<Props> = ({
               </div>
             )}
             {passkeySuccessMsg && (
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+              <div className="p-3 bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-900/50 rounded-xl text-xs font-semibold text-primary-800 dark:text-primary-300 flex items-center gap-2">
                 <CheckCircle2 size={16} />
                 <span>{passkeySuccessMsg}</span>
               </div>
             )}
 
-            {/* Institutional Passkey Field */}
+            {/* Staff Passkey Field */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <label
+                  htmlFor="staff-passkey"
+                  className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                >
                   <KeyRound
                     size={14}
-                    className="text-amber-700 dark:text-amber-400"
+                    className="text-primary-700 dark:text-primary-400"
                   />
-                  <span>Institutional Passkey</span>
+                  <span>Staff Passkey</span>
                 </label>
-                <span className="text-[10px] text-amber-700 dark:text-amber-400 font-sans font-semibold">
+                <span className="text-[10px] text-primary-700 dark:text-primary-400 font-sans font-semibold">
                   Custodian Controlled
                 </span>
               </div>
               <div className="relative">
                 <input
-                  type={showPasskey ? "text" : "password"}
-                  value={passkey}
-                  onChange={(e) => setPasskey(e.target.value)}
-                  placeholder="Enter new Institutional passkey (leave blank to keep current)"
-                  className="w-full pl-3 pr-10 py-2 font-sans font-medium tracking-wide text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-slate-100 transition-colors"
+                  id="staff-passkey"
+                  type={showStaffPasskey ? "text" : "password"}
+                  value={staffPasskey}
+                  onChange={(e) => setStaffPasskey(e.target.value)}
+                  placeholder="Enter new Staff passkey (leave blank to keep current)"
+                  className="w-full pl-3 pr-10 py-2 font-sans font-medium tracking-wide text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPasskey((p) => !p)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                  title={showPasskey ? "Hide passkey" : "Show passkey"}
+                  onClick={() => setShowStaffPasskey((p) => !p)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title={showStaffPasskey ? "Hide passkey" : "Show passkey"}
                 >
-                  {showPasskey ? <Eye size={16} /> : <EyeOff size={16} />}
+                  {showStaffPasskey ? <Eye size={16} /> : <EyeOff size={16} />}
                 </button>
               </div>
               <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                This single passkey is provided to authorized staff and
-                personnel to register. Only the Custodian can modify it.
+                Required only when registering a Staff account.
               </p>
             </div>
+
+            {/* Training Instructor Passkey Field */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label
+                  htmlFor="instructor-passkey"
+                  className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                >
+                  <KeyRound
+                    size={14}
+                    className="text-primary-700 dark:text-primary-400"
+                  />
+                  <span>Training Instructor Passkey</span>
+                </label>
+                <span className="text-[10px] text-primary-700 dark:text-primary-400 font-sans font-semibold">
+                  Custodian Controlled
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  id="instructor-passkey"
+                  type={showInstructorPasskey ? "text" : "password"}
+                  value={instructorPasskey}
+                  onChange={(e) => setInstructorPasskey(e.target.value)}
+                  placeholder="Enter new Instructor passkey (leave blank to keep current)"
+                  className="w-full pl-3 pr-10 py-2 font-sans font-medium tracking-wide text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 transition-colors"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowInstructorPasskey((p) => !p)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title={
+                    showInstructorPasskey ? "Hide passkey" : "Show passkey"
+                  }
+                >
+                  {showInstructorPasskey ? (
+                    <Eye size={16} />
+                  ) : (
+                    <EyeOff size={16} />
+                  )}
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Required only when registering a Training Instructor account.
+              </p>
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Staff and Training Instructor passkeys must be different. Leave a
+              field blank to keep its current value.
+            </p>
 
             {/* Actions */}
             <div className="pt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
@@ -612,7 +691,7 @@ export const UserProfileModal: React.FC<Props> = ({
                 type="button"
                 onClick={handleResetPasskeys}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Restore default factory passkey"
+                title="Restore default role passkeys"
               >
                 <RotateCcw size={13} />
                 <span>Reset to Default</span>
@@ -628,11 +707,13 @@ export const UserProfileModal: React.FC<Props> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={!passkey.trim() || passkey.trim().length < 6}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-700 hover:bg-amber-800 text-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  disabled={
+                    !staffPasskey.trim() && !instructorPasskey.trim()
+                  }
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <KeyRound size={14} />
-                  <span>Update Passkey</span>
+                  <span>Update Passkeys</span>
                 </button>
               </div>
             </div>

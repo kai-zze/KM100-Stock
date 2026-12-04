@@ -232,61 +232,109 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
     });
   });
 
-  describe("Custom Institutional Passkey Management", () => {
-    it("returns default passkeys when none are configured", () => {
+  describe("Role Passkey Management", () => {
+    it("returns distinct default Staff and Training Instructor passkeys", () => {
       const keys = getInstitutionalPasskeys();
-      expect(keys.passkey).toBe("KM100-2026");
       expect(keys.adminPasskey).toBe("KM100-2026");
-      expect(keys.staffPasskey).toBe("KM100-2026");
+      expect(keys.staffPasskey).toBe("KM100-STAFF-2026");
+      expect(keys.instructorPasskey).toBe("KM100-INSTRUCTOR-2026");
+      expect(keys.staffPasskey).not.toBe(keys.instructorPasskey);
     });
 
-    it("allows the admin to update institutional passkeys and authorizes registration with the new passkeys", async () => {
+    it("allows the custodian to update Staff and Instructor passkeys separately", async () => {
       const updateRes = updateInstitutionalPasskeys({
-        passkey: "CUSTOM-UNIFIED-9999",
+        staffPasskey: "CUSTOM-STAFF-9999",
+        instructorPasskey: "CUSTOM-INSTRUCTOR-9999",
       });
       expect(updateRes.success).toBe(true);
-      expect(updateRes.passkeys.passkey).toBe("CUSTOM-UNIFIED-9999");
-      expect(updateRes.passkeys.adminPasskey).toBe("CUSTOM-UNIFIED-9999");
-      expect(updateRes.passkeys.staffPasskey).toBe("CUSTOM-UNIFIED-9999");
+      expect(updateRes.passkeys.staffPasskey).toBe("CUSTOM-STAFF-9999");
+      expect(updateRes.passkeys.instructorPasskey).toBe(
+        "CUSTOM-INSTRUCTOR-9999",
+      );
+      expect(updateRes.passkeys.staffPasskey).not.toBe(
+        updateRes.passkeys.instructorPasskey,
+      );
 
-      // Register staff with new custom passkey
       const staffReg = await registerAccount({
         fullName: "New Staff",
         email: "newstaff@km100.edu.ph",
         password: "Password123",
         role: "staff",
-        passkey: "CUSTOM-UNIFIED-9999",
+        passkey: "CUSTOM-STAFF-9999",
       });
       expect(staffReg.success).toBe(true);
 
-      // Register admin with new custom passkey
-      const adminReg = await registerAccount({
-        fullName: "New Admin",
-        email: "newadmin@km100.edu.ph",
+      const instructorReg = await registerAccount({
+        fullName: "New Instructor",
+        email: "newinstructor@km100.edu.ph",
         password: "Password123",
-        role: "admin",
-        passkey: "CUSTOM-UNIFIED-9999",
+        role: "instructor",
+        passkey: "CUSTOM-INSTRUCTOR-9999",
       });
-      expect(adminReg.success).toBe(true);
+      expect(instructorReg.success).toBe(true);
+    });
+
+    it("rejects using the Instructor passkey for Staff registration and vice versa", async () => {
+      updateInstitutionalPasskeys({
+        staffPasskey: "CUSTOM-STAFF-9999",
+        instructorPasskey: "CUSTOM-INSTRUCTOR-9999",
+      });
+
+      const wrongStaff = await registerAccount({
+        fullName: "Wrong Staff",
+        email: "wrongstaff@km100.edu.ph",
+        password: "Password123",
+        role: "staff",
+        passkey: "CUSTOM-INSTRUCTOR-9999",
+      });
+      expect(wrongStaff.success).toBe(false);
+      expect(wrongStaff.error).toContain("Invalid Staff passkey");
+
+      const wrongInstructor = await registerAccount({
+        fullName: "Wrong Instructor",
+        email: "wronginstructor@km100.edu.ph",
+        password: "Password123",
+        role: "instructor",
+        passkey: "CUSTOM-STAFF-9999",
+      });
+      expect(wrongInstructor.success).toBe(false);
+      expect(wrongInstructor.error).toContain(
+        "Invalid Training Instructor passkey",
+      );
     });
 
     it("rejects passkeys that are too short (<6 characters)", () => {
       const shortRes = updateInstitutionalPasskeys({
-        passkey: "123",
+        staffPasskey: "123",
       });
       expect(shortRes.success).toBe(false);
       expect(shortRes.error).toContain("at least 6 characters");
     });
 
-    it("restores default passkeys when resetInstitutionalPasskeys is called", () => {
-      updateInstitutionalPasskeys({
-        passkey: "CUSTOM-PASS-XYZ",
+    it("rejects identical Staff and Instructor passkeys", () => {
+      const sameRes = updateInstitutionalPasskeys({
+        staffPasskey: "SAME-PASS-9999",
+        instructorPasskey: "SAME-PASS-9999",
       });
-      expect(getInstitutionalPasskeys().passkey).toBe("CUSTOM-PASS-XYZ");
+      expect(sameRes.success).toBe(false);
+      expect(sameRes.error).toContain("must be different");
+    });
+
+    it("restores default role passkeys when resetInstitutionalPasskeys is called", () => {
+      updateInstitutionalPasskeys({
+        staffPasskey: "CUSTOM-STAFF-XYZ",
+        instructorPasskey: "CUSTOM-INSTRUCTOR-XYZ",
+      });
+      expect(getInstitutionalPasskeys().staffPasskey).toBe(
+        "CUSTOM-STAFF-XYZ",
+      );
 
       const defaults = resetInstitutionalPasskeys();
-      expect(defaults.passkey).toBe("KM100-2026");
-      expect(getInstitutionalPasskeys().passkey).toBe("KM100-2026");
+      expect(defaults.staffPasskey).toBe("KM100-STAFF-2026");
+      expect(defaults.instructorPasskey).toBe("KM100-INSTRUCTOR-2026");
+      expect(getInstitutionalPasskeys().staffPasskey).toBe(
+        "KM100-STAFF-2026",
+      );
     });
   });
 });

@@ -1,4 +1,11 @@
-import { AppUser, UserRole } from "../types/inventory";
+import {
+  AppUser,
+  AuditStaffMember,
+  DEFAULT_FACILITIES,
+  DEFAULT_FACILITY_ID,
+  UserRole,
+} from "../types/inventory";
+import { ORGANIZATION } from "../config/organization";
 import { supabase } from "./supabaseClient";
 
 const AUTH_STORAGE_KEY = "km100_auth_user_v1";
@@ -17,6 +24,7 @@ interface RegisteredAccount {
   email: string;
   fullName: string;
   role: UserRole;
+  facilityId?: string;
   salt: string;
   passwordHash: string;
   createdAt: string;
@@ -103,7 +111,36 @@ export const DEMO_STAFF_ACCOUNTS: Array<{
     role: "staff",
     name: "Staff",
   },
+  {
+    email: "instructor@km100.edu.ph",
+    pass: "km100instructor2026",
+    role: "instructor",
+    name: "Training Instructor",
+  },
 ];
+
+export function normalizeUserRole(role: unknown): UserRole {
+  if (
+    role === "admin" ||
+    role === "staff" ||
+    role === "instructor" ||
+    role === "student"
+  ) {
+    return role;
+  }
+  return "staff";
+}
+
+export function getRoleDisplayLabel(role?: UserRole): string {
+  const key: UserRole =
+    role === "admin" ||
+    role === "instructor" ||
+    role === "student" ||
+    role === "staff"
+      ? role
+      : "staff";
+  return ORGANIZATION.roles[key]?.label || ORGANIZATION.roles.staff.label;
+}
 
 export function getStoredUser(): AppUser | null {
   try {
@@ -111,10 +148,21 @@ export function getStoredUser(): AppUser | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && parsed.email) {
+      const storedRole = normalizeUserRole(parsed.role);
+      if (storedRole === "student") {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        return null;
+      }
       return {
         id: parsed.id || `usr-${Date.now().toString(36)}`,
         email: parsed.email,
-        role: parsed.role === "admin" ? "admin" : "staff",
+        role: storedRole,
+        facilityId:
+          typeof parsed.facilityId === "string"
+            ? parsed.facilityId
+            : storedRole === "admin"
+              ? undefined
+              : DEFAULT_FACILITY_ID,
         fullName: (parsed.fullName || parsed.email)
           .replace(/\s*\([^)]*\)/g, "")
           .trim(),
@@ -138,95 +186,153 @@ export function setStoredUser(user: AppUser | null): void {
   }
 }
 
-// Authorized KM100 Institutional Security Passkey (Single unified passkey for all authorized registrations)
+// Institutional security passkeys. Staff and Training Instructor each have a
+// distinct key; the Property Custodian can rotate either one at any time.
 export const DEFAULT_PASSKEY = "KM100-2026";
-export const DEFAULT_STAFF_PASSKEY = DEFAULT_PASSKEY;
 export const DEFAULT_ADMIN_PASSKEY = DEFAULT_PASSKEY;
+export const DEFAULT_STAFF_PASSKEY = "KM100-STAFF-2026";
+export const DEFAULT_INSTRUCTOR_PASSKEY = "KM100-INSTRUCTOR-2026";
 export const PASSKEYS_STORAGE_KEY = "km100_institutional_passkeys_v1";
 
-export const VALID_INSTITUTIONAL_PASSKEYS = [
+export const VALID_STAFF_PASSKEYS = [
+  DEFAULT_STAFF_PASSKEY,
   DEFAULT_PASSKEY,
-  "KM100-ADMIN-2026",
-  "KM100-STAFF-2026",
-  "KM100-2025",
-  "KM100-ADMIN-2025",
   "KM100-STAFF-2025",
-  "km1002026",
   "km100staff2026",
-  "km100admin2026",
   "km100staff2025",
-  "km100admin2025",
   "km100staff",
+  "KM100",
+];
+
+export const VALID_INSTRUCTOR_PASSKEYS = [
+  DEFAULT_INSTRUCTOR_PASSKEY,
+  "KM100-INSTRUCTOR-2025",
+  "km100instructor2026",
+  "km100instructor2025",
+  "km100instructor",
+  "KM100INSTRUCTOR",
+];
+
+export const VALID_ADMIN_PASSKEYS = [
+  DEFAULT_ADMIN_PASSKEY,
+  "KM100-ADMIN-2026",
+  "KM100-ADMIN-2025",
+  "KM100-2025",
+  "km1002026",
+  "km100admin2026",
+  "km100admin2025",
   "km100admin",
   "KM100ADMIN",
   "KM100",
 ];
 
-export const VALID_STAFF_PASSKEYS = VALID_INSTITUTIONAL_PASSKEYS;
-export const VALID_ADMIN_PASSKEYS = VALID_INSTITUTIONAL_PASSKEYS;
+export const VALID_INSTITUTIONAL_PASSKEYS = Array.from(
+  new Set([
+    ...VALID_ADMIN_PASSKEYS,
+    ...VALID_STAFF_PASSKEYS,
+    ...VALID_INSTRUCTOR_PASSKEYS,
+  ]),
+);
 
 export interface InstitutionalPasskeys {
+  /** Legacy alias retained as the custodian/admin key. */
   passkey: string;
   adminPasskey: string;
   staffPasskey: string;
+  instructorPasskey: string;
+}
+
+function defaultInstitutionalPasskeys(): InstitutionalPasskeys {
+  return {
+    passkey: DEFAULT_ADMIN_PASSKEY,
+    adminPasskey: DEFAULT_ADMIN_PASSKEY,
+    staffPasskey: DEFAULT_STAFF_PASSKEY,
+    instructorPasskey: DEFAULT_INSTRUCTOR_PASSKEY,
+  };
 }
 
 export function getInstitutionalPasskeys(): InstitutionalPasskeys {
   if (typeof window === "undefined" || !window.localStorage) {
-    return {
-      passkey: DEFAULT_PASSKEY,
-      adminPasskey: DEFAULT_PASSKEY,
-      staffPasskey: DEFAULT_PASSKEY,
-    };
+    return defaultInstitutionalPasskeys();
   }
   try {
     const raw = localStorage.getItem(PASSKEYS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const unifiedKey =
-        parsed.passkey ||
-        parsed.adminPasskey ||
-        parsed.staffPasskey ||
-        DEFAULT_PASSKEY;
+      const legacyKey = parsed.passkey;
+      const adminPasskey =
+        parsed.adminPasskey || legacyKey || DEFAULT_ADMIN_PASSKEY;
+      const staffPasskey =
+        parsed.staffPasskey || legacyKey || DEFAULT_STAFF_PASSKEY;
+      const instructorPasskey =
+        parsed.instructorPasskey || DEFAULT_INSTRUCTOR_PASSKEY;
       return {
-        passkey: unifiedKey,
-        adminPasskey: unifiedKey,
-        staffPasskey: unifiedKey,
+        passkey: adminPasskey,
+        adminPasskey,
+        staffPasskey,
+        instructorPasskey,
       };
     }
   } catch (e) {
     console.warn("Failed to read passkeys from localStorage", e);
   }
-  return {
-    passkey: DEFAULT_PASSKEY,
-    adminPasskey: DEFAULT_PASSKEY,
-    staffPasskey: DEFAULT_PASSKEY,
-  };
+  return defaultInstitutionalPasskeys();
 }
 
 export function updateInstitutionalPasskeys(
   newPasskeys: Partial<InstitutionalPasskeys>,
 ): { success: boolean; passkeys: InstitutionalPasskeys; error?: string } {
   const current = getInstitutionalPasskeys();
-  const nextPasskey = (
-    newPasskeys.passkey ??
-    newPasskeys.adminPasskey ??
-    newPasskeys.staffPasskey ??
-    current.passkey
-  ).trim();
+  const pick = (value: string | undefined, fallback: string) =>
+    value !== undefined && value.trim() ? value.trim() : fallback;
 
-  if (nextPasskey.length < 6) {
+  const adminPasskey = pick(
+    newPasskeys.adminPasskey ?? newPasskeys.passkey,
+    current.adminPasskey,
+  );
+  const staffPasskey = pick(newPasskeys.staffPasskey, current.staffPasskey);
+  const instructorPasskey = pick(
+    newPasskeys.instructorPasskey,
+    current.instructorPasskey,
+  );
+
+  if (adminPasskey.length < 6) {
     return {
       success: false,
       passkeys: current,
-      error: "Institutional passkey must be at least 6 characters long.",
+      error: "Custodian passkey must be at least 6 characters long.",
+    };
+  }
+  if (staffPasskey.length < 6) {
+    return {
+      success: false,
+      passkeys: current,
+      error: "Staff passkey must be at least 6 characters long.",
+    };
+  }
+  if (instructorPasskey.length < 6) {
+    return {
+      success: false,
+      passkeys: current,
+      error: "Training Instructor passkey must be at least 6 characters long.",
+    };
+  }
+  if (
+    staffPasskey.replace(/[-\s]/g, "").toLowerCase() ===
+    instructorPasskey.replace(/[-\s]/g, "").toLowerCase()
+  ) {
+    return {
+      success: false,
+      passkeys: current,
+      error: "Staff and Training Instructor passkeys must be different.",
     };
   }
 
   const updated: InstitutionalPasskeys = {
-    passkey: nextPasskey,
-    adminPasskey: nextPasskey,
-    staffPasskey: nextPasskey,
+    passkey: adminPasskey,
+    adminPasskey,
+    staffPasskey,
+    instructorPasskey,
   };
 
   try {
@@ -246,11 +352,7 @@ export function updateInstitutionalPasskeys(
 }
 
 export function resetInstitutionalPasskeys(): InstitutionalPasskeys {
-  const defaults: InstitutionalPasskeys = {
-    passkey: DEFAULT_PASSKEY,
-    adminPasskey: DEFAULT_PASSKEY,
-    staffPasskey: DEFAULT_PASSKEY,
-  };
+  const defaults = defaultInstitutionalPasskeys();
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       localStorage.removeItem(PASSKEYS_STORAGE_KEY);
@@ -272,26 +374,58 @@ function hasCustomPasskeys(): boolean {
   }
 }
 
+function normalizePasskey(key: string): string {
+  return (key || "").trim().replace(/[-\s]/g, "").toLowerCase();
+}
+
 export function isAuthorizedPasskey(key: string): boolean {
-  const clean = (key || "").trim().replace(/[-\s]/g, "").toLowerCase();
+  const clean = normalizePasskey(key);
   if (!clean) return false;
   const current = getInstitutionalPasskeys();
-  const activeClean = current.passkey.replace(/[-\s]/g, "").toLowerCase();
-
-  if (clean === activeClean) return true;
+  const activeKeys = [
+    current.adminPasskey,
+    current.staffPasskey,
+    current.instructorPasskey,
+  ];
+  if (activeKeys.some((k) => normalizePasskey(k) === clean)) return true;
   if (hasCustomPasskeys()) return false;
-
   return VALID_INSTITUTIONAL_PASSKEYS.some(
-    (k) => k.replace(/[-\s]/g, "").toLowerCase() === clean,
+    (k) => normalizePasskey(k) === clean,
   );
 }
 
 export function isAuthorizedStaffPasskey(key: string): boolean {
-  return isAuthorizedPasskey(key);
+  const clean = normalizePasskey(key);
+  if (!clean) return false;
+  if (normalizePasskey(getInstitutionalPasskeys().staffPasskey) === clean) {
+    return true;
+  }
+  if (hasCustomPasskeys()) return false;
+  return VALID_STAFF_PASSKEYS.some((k) => normalizePasskey(k) === clean);
+}
+
+export function isAuthorizedInstructorPasskey(key: string): boolean {
+  const clean = normalizePasskey(key);
+  if (!clean) return false;
+  if (
+    normalizePasskey(getInstitutionalPasskeys().instructorPasskey) === clean
+  ) {
+    return true;
+  }
+  if (hasCustomPasskeys()) return false;
+  return VALID_INSTRUCTOR_PASSKEYS.some(
+    (k) => normalizePasskey(k) === clean,
+  );
 }
 
 export function isAuthorizedAdminPasskey(key: string): boolean {
-  return isAuthorizedPasskey(key);
+  const clean = normalizePasskey(key);
+  if (!clean) return false;
+  if (normalizePasskey(getInstitutionalPasskeys().adminPasskey) === clean) {
+    return true;
+  }
+  if (hasCustomPasskeys()) return false;
+  return VALID_ADMIN_PASSKEYS.some((k) => normalizePasskey(k) === clean);
 }
 
 export function hasLocalAdminAccount(): boolean {
@@ -347,14 +481,40 @@ export async function registerAccount(input: {
   email: string;
   password: string;
   role: UserRole;
+  facilityId?: string;
   passkey?: string;
   adminKey?: string; // backwards compatibility alias
 }): Promise<{ success: boolean; user?: AppUser; error?: string }> {
   const fullName = (input.fullName || "").trim();
   const email = (input.email || "").trim().toLowerCase();
   const password = input.password || "";
-  const role: UserRole = input.role === "admin" ? "admin" : "staff";
+  const role: UserRole = normalizeUserRole(input.role);
+  const facilityId = input.facilityId || DEFAULT_FACILITY_ID;
   const passkey = input.passkey || input.adminKey || "";
+
+  if (!DEFAULT_FACILITIES.some((facility) => facility.id === facilityId)) {
+    return { success: false, error: "Please select a valid company." };
+  }
+  if (role === "instructor" && facilityId !== DEFAULT_FACILITY_ID) {
+    return {
+      success: false,
+      error: "Training Instructor accounts are only available for KM100.",
+    };
+  }
+  if (role === "admin" && facilityId !== DEFAULT_FACILITY_ID) {
+    return {
+      success: false,
+      error: "The Property Custodian account must be registered under KM100.",
+    };
+  }
+
+  if (role === "student") {
+    return {
+      success: false,
+      error:
+        "Student accounts are not permitted. Please register as Staff or Training Instructor.",
+    };
+  }
 
   if (fullName.length < 2) {
     return { success: false, error: "Please enter your full name." };
@@ -439,19 +599,27 @@ export async function registerAccount(input: {
           "A Property Custodian account has already been registered. Additional accounts must be registered as Staff.",
       };
     }
-    if (passkey && !isAuthorizedPasskey(passkey)) {
+    if (passkey && !isAuthorizedAdminPasskey(passkey)) {
       return {
         success: false,
         error:
-          "Invalid Institutional Passkey. Administrator registration requires the official KM100 passkey (e.g. KM100-2026).",
+          "Invalid Custodian passkey. Administrator registration requires the authorized Custodian passkey.",
+      };
+    }
+  } else if (role === "instructor") {
+    if (passkey && !isAuthorizedInstructorPasskey(passkey)) {
+      return {
+        success: false,
+        error:
+          "Invalid Training Instructor passkey. Registration requires the Instructor passkey issued by the Property Custodian.",
       };
     }
   } else {
-    if (passkey && !isAuthorizedPasskey(passkey)) {
+    if (passkey && !isAuthorizedStaffPasskey(passkey)) {
       return {
         success: false,
         error:
-          "Invalid Institutional Passkey. Staff registration requires the official KM100 passkey (e.g. KM100-2026).",
+          "Invalid Staff passkey. Registration requires the Staff passkey issued by the Property Custodian.",
       };
     }
   }
@@ -463,6 +631,7 @@ export async function registerAccount(input: {
     email,
     fullName,
     role,
+    facilityId,
     salt,
     passwordHash,
     createdAt: new Date().toISOString(),
@@ -477,6 +646,7 @@ export async function registerAccount(input: {
         data: {
           full_name: fullName,
           role,
+          facility_id: facilityId,
         },
       },
     });
@@ -497,6 +667,7 @@ export async function registerAccount(input: {
           email: email,
           full_name: fullName,
           role: role,
+          facility_id: facilityId,
           updated_at: new Date().toISOString(),
         });
       } catch (profileErr) {
@@ -518,6 +689,7 @@ export async function registerAccount(input: {
     email: account.email,
     role: account.role,
     fullName: account.fullName,
+    facilityId: account.facilityId,
   };
   setStoredUser(appUser);
   return { success: true, user: appUser };
@@ -543,6 +715,13 @@ export async function loginWithCredentials(
   );
 
   if (registeredAccount) {
+    if (registeredAccount.role === "student") {
+      return {
+        success: false,
+        error: "Student accounts are not permitted to sign in.",
+      };
+    }
+
     const passwordHash = await hashPassword(cleanPass, registeredAccount.salt);
     const passMatches = passwordHash === registeredAccount.passwordHash;
     const passkeyMatches = isAuthorizedPasskey(cleanPass);
@@ -559,6 +738,7 @@ export async function loginWithCredentials(
       email: registeredAccount.email,
       role: registeredAccount.role,
       fullName: registeredAccount.fullName,
+      facilityId: registeredAccount.facilityId || DEFAULT_FACILITY_ID,
     };
     setStoredUser(appUser);
 
@@ -583,6 +763,7 @@ export async function loginWithCredentials(
       email: exactMatch.email,
       role: exactMatch.role,
       fullName: exactMatch.name,
+      facilityId: DEFAULT_FACILITY_ID,
     };
     setStoredUser(appUser);
     return { success: true, user: appUser };
@@ -596,16 +777,26 @@ export async function loginWithCredentials(
     if (isAuthorizedPasskey(cleanPass)) {
       const isAdminAccount =
         cleanInput.includes("admin") || cleanInput.includes("custodian");
+      const role: UserRole = isAdminAccount
+        ? "admin"
+        : isAuthorizedInstructorPasskey(cleanPass)
+          ? "instructor"
+          : "staff";
       const appUser: AppUser = {
-        id: `usr-${isAdminAccount ? "admin" : "staff"}-${Date.now().toString(36)}`,
+        id: `usr-${role}-${Date.now().toString(36)}`,
         email: cleanInput,
-        role: isAdminAccount ? "admin" : "staff",
+        role,
+        facilityId: DEFAULT_FACILITY_ID,
         fullName:
           cleanInput
             .split("@")[0]
             .replace(/[._-]/g, " ")
             .replace(/\b\w/g, (c) => c.toUpperCase()) ||
-          (isAdminAccount ? "Property Custodian" : "Staff"),
+          (role === "admin"
+            ? "Property Custodian"
+            : role === "instructor"
+              ? "Training Instructor"
+              : "Staff"),
       };
       setStoredUser(appUser);
       return { success: true, user: appUser };
@@ -635,17 +826,41 @@ export async function loginWithCredentials(
 
     if (data?.user && !error) {
       const userMeta = data.user.user_metadata || {};
-      const role: UserRole =
-        userMeta.role === "admin" ||
-        cleanInput.includes("admin") ||
-        cleanInput.includes("custodian")
+      if (userMeta.role === "student") {
+        return {
+          success: false,
+          error: "Student accounts are not permitted to sign in.",
+        };
+      }
+      let profile: { role?: string | null; facility_id?: string | null } | null =
+        null;
+      try {
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("role, facility_id")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        profile = profileData;
+      } catch {
+        // User metadata and local defaults provide an offline fallback.
+      }
+      const resolvedRole =
+        profile?.role ||
+        userMeta.role ||
+        (cleanInput.includes("admin") || cleanInput.includes("custodian")
           ? "admin"
-          : "staff";
+          : "staff");
+      const role = normalizeUserRole(resolvedRole);
+      const facilityId =
+        profile?.facility_id ||
+        userMeta.facility_id ||
+        DEFAULT_FACILITY_ID;
 
       const appUser: AppUser = {
         id: data.user.id,
         email: data.user.email || cleanInput,
         role,
+        facilityId,
         fullName:
           userMeta.full_name ||
           userMeta.name ||
@@ -816,15 +1031,19 @@ export async function completePasswordRecovery(
     const email = user?.email || "staff@km100.edu.ph";
     const role: UserRole =
       userMeta.role === "admin" ||
+      userMeta.role === "instructor" ||
       email.includes("admin") ||
       email.includes("custodian")
-        ? "admin"
+        ? userMeta.role === "instructor"
+          ? "instructor"
+          : "admin"
         : "staff";
 
     const appUser: AppUser = {
       id: user?.id || `usr-${role}-${Date.now().toString(36)}`,
       email,
       role,
+      facilityId: userMeta.facility_id || DEFAULT_FACILITY_ID,
       fullName:
         userMeta.full_name ||
         userMeta.name ||
@@ -859,4 +1078,73 @@ export async function completePasswordRecovery(
       error: err instanceof Error ? err.message : "Failed to update password.",
     };
   }
+}
+
+/**
+ * Lists institutional staff and custodian accounts from Supabase profiles,
+ * local registered accounts, and pre-configured demo accounts.
+ */
+export async function listInstitutionalStaff(): Promise<AuditStaffMember[]> {
+  const byEmail = new Map<string, AuditStaffMember>();
+
+  const upsertMember = (member: AuditStaffMember) => {
+    const key = member.email.trim().toLowerCase();
+    if (!key) return;
+    const existing = byEmail.get(key);
+    if (!existing) {
+      byEmail.set(key, member);
+    } else if (
+      member.fullName &&
+      existing.fullName === existing.email &&
+      member.fullName !== member.email
+    ) {
+      byEmail.set(key, member);
+    }
+  };
+
+  // 1. Supabase cloud profiles
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, email, full_name, role")
+      .order("full_name", { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (!row?.email) continue;
+        upsertMember({
+          id: row.id || `prof-${row.email}`,
+          email: row.email,
+          fullName: row.full_name || row.email,
+          role: normalizeUserRole(row.role),
+        });
+      }
+    }
+  } catch {
+    // Cloud unavailable; fall back to local accounts
+  }
+
+  // 2. Local registered accounts
+  for (const acc of readRegisteredAccounts()) {
+    upsertMember({
+      id: acc.id,
+      email: acc.email,
+      fullName: acc.fullName || acc.email,
+      role: normalizeUserRole(acc.role),
+    });
+  }
+
+  // 3. Pre-configured institutional accounts
+  for (const demo of DEMO_STAFF_ACCOUNTS) {
+    upsertMember({
+      id: `demo-${demo.role}-${demo.email}`,
+      email: demo.email,
+      fullName: demo.name,
+      role: demo.role,
+    });
+  }
+
+  return Array.from(byEmail.values()).sort((a, b) =>
+    a.fullName.localeCompare(b.fullName),
+  );
 }

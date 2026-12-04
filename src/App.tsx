@@ -1,6 +1,7 @@
 import React, {
   useState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useCallback,
@@ -13,10 +14,18 @@ import {
   Room,
   ITEM_STATUSES,
   AppUser,
+  AuditSession,
+  BorrowTicket,
+  CustodianNotification,
   Facility,
+  InventoryLogAction,
+  InventoryLogEntry,
+  CUSTODIAN_ALL_FACILITIES_ACCENT,
   DEFAULT_FACILITIES,
   DEFAULT_FACILITY_ID,
+  facilitySupportsBorrowing,
   getFacility,
+  getFacilityAccent,
   normalizeFacilityId,
 } from "./types/inventory";
 import {
@@ -37,13 +46,43 @@ import { ModalSkeleton } from "./components/SkeletonLoader";
 import { getStoredUser, logoutCurrentSession } from "./utils/auth";
 import { supabase } from "./utils/supabaseClient";
 import { inventoryService } from "./services/inventoryService";
+import {
+  auditService,
+  readLocalAudits,
+  writeLocalAudits,
+} from "./services/auditService";
+import {
+  inventoryLogService,
+  readLocalInventoryLogs,
+  writeLocalInventoryLogs,
+} from "./services/inventoryLogService";
+import {
+  borrowService,
+  readLocalBorrowTickets,
+  readLocalNotifications,
+  writeLocalBorrowTickets,
+  writeLocalNotifications,
+} from "./services/borrowService";
+import {
+  approveAndBorrowTicket,
+  approveBorrowTicket,
+  detectOverdueTickets,
+  markTicketBorrowed,
+  markTicketReturned,
+  rejectBorrowTicket,
+} from "./utils/borrowing";
+import { ItemModal } from "./components/ItemModal";
+import { getOverallSessionStatus } from "./utils/audit";
 const lazyNamed = (loader: () => Promise<any>, name: string) =>
   (React as any).lazy(() => loader().then((mod) => ({ default: mod[name] })));
 
-const ItemModal = lazyNamed(
-  () => import("./components/ItemModal"),
-  "ItemModal",
+const AuditCenter = lazyNamed(() => import("./components/AuditCenter"), "AuditCenter");
+const BorrowCenter = lazyNamed(() => import("./components/BorrowCenter"), "BorrowCenter");
+const BarcodeScanModal = lazyNamed(
+  () => import("./components/BarcodeScanModal"),
+  "BarcodeScanModal",
 );
+
 const ColumnsSchemaModal = lazyNamed(
   () => import("./components/ColumnsSchemaModal"),
   "ColumnsSchemaModal",
@@ -60,10 +99,11 @@ const ImportPreviewModal = lazyNamed(
   () => import("./components/ImportPreviewModal"),
   "ImportPreviewModal",
 );
-import { PrintReport } from "./components/PrintReport";
 import { UserProfileModal } from "./components/UserProfileModal";
 import { OnboardingModal } from "./components/OnboardingModal";
+import { PrintReport } from "./components/PrintReport";
 import { downloadInventoryCsv } from "./utils/csvExport";
+import { printQrLabelsSheet } from "./utils/qrSheetPrint";
 import type { ImportAnalysis } from "./utils/importParse";
 import {
   isNeedsAttention,
@@ -71,6 +111,7 @@ import {
   normalizeStatus,
 } from "./utils/status";
 import { generateRoomId } from "./utils/ids";
+import { applyTenantTheme } from "./utils/theme";
 import {
   Search,
   Filter,
@@ -85,6 +126,7 @@ import {
   Layers,
   Trash2,
   LogOut,
+  QrCode,
 } from "lucide-react";
 
 const STORAGE_KEY_ROOMS = "km100_inventory_rooms_v1";
@@ -152,8 +194,19 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<AppUser | null>(() =>
     getStoredUser(),
   );
+  const [audits, setAudits] = useState<AuditSession[]>(() => readLocalAudits());
+  const [inventoryLogs, setInventoryLogs] = useState<InventoryLogEntry[]>(() =>
+    readLocalInventoryLogs(),
+  );
+  const [borrowTickets, setBorrowTickets] = useState<BorrowTicket[]>(() =>
+    readLocalBorrowTickets(),
+  );
+  const [custodianNotifications, setCustodianNotifications] = useState<
+    CustodianNotification[]
+  >(() => readLocalNotifications());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isBarcodeScanOpen, setIsBarcodeScanOpen] = useState(false);
   const localMutationVersionRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const itemsRef = useRef<InventoryItem[]>(items);
@@ -236,6 +289,29 @@ export function App() {
         if (colsRes.ok && colsRes.data.length > 0) {
           setColumns(colsRes.data);
         }
+
+        const [auditsRes, logsRes, ticketsRes, notifsRes] = await Promise.all([
+          auditService.fetchAudits(),
+          inventoryLogService.fetchLogs(),
+          borrowService.fetchTickets(),
+          borrowService.fetchNotifications(),
+        ]);
+        if (isMounted && auditsRes.ok) {
+          setAudits(auditsRes.data);
+          writeLocalAudits(auditsRes.data);
+        }
+        if (isMounted && logsRes.ok) {
+          setInventoryLogs(logsRes.data);
+          writeLocalInventoryLogs(logsRes.data);
+        }
+        if (isMounted && ticketsRes.ok) {
+          setBorrowTickets(ticketsRes.data);
+          writeLocalBorrowTickets(ticketsRes.data);
+        }
+        if (isMounted && notifsRes.ok) {
+          setCustodianNotifications(notifsRes.data);
+          writeLocalNotifications(notifsRes.data);
+        }
       } catch (err) {
         console.warn("Supabase background synchronization notice:", err);
       }
@@ -301,31 +377,130 @@ export function App() {
       },
     });
 
+    const unsubscribeAudits = auditService.subscribeToRealtimeAudits({
+      onAuditUpsert: (incoming) => {
+        if (!isMounted) return;
+        setAudits((prev) => {
+          const exists = prev.some((a) => a.id === incoming.id);
+          const next = exists
+            ? prev.map((a) => (a.id === incoming.id ? incoming : a))
+            : [incoming, ...prev];
+          writeLocalAudits(next);
+          return next;
+        });
+      },
+      onAuditDelete: (deletedId) => {
+        if (!isMounted) return;
+        setAudits((prev) => {
+          const next = prev.filter((a) => a.id !== deletedId);
+          writeLocalAudits(next);
+          return next;
+        });
+      },
+    });
+
+    const unsubscribeBorrowing = borrowService.subscribeToRealtimeBorrowing({
+      onTicketUpsert: (incoming) => {
+        if (!isMounted) return;
+        setBorrowTickets((prev) => {
+          const exists = prev.some((t) => t.id === incoming.id);
+          const next = exists
+            ? prev.map((t) => (t.id === incoming.id ? incoming : t))
+            : [incoming, ...prev];
+          writeLocalBorrowTickets(next);
+          return next;
+        });
+      },
+      onTicketDelete: (deletedId) => {
+        if (!isMounted) return;
+        setBorrowTickets((prev) => {
+          const next = prev.filter((t) => t.id !== deletedId);
+          writeLocalBorrowTickets(next);
+          return next;
+        });
+      },
+      onNotificationUpsert: (incomingNotif) => {
+        if (!isMounted) return;
+        setCustodianNotifications((prev) => {
+          const exists = prev.some((n) => n.id === incomingNotif.id);
+          const next = exists
+            ? prev.map((n) => (n.id === incomingNotif.id ? incomingNotif : n))
+            : [incomingNotif, ...prev];
+          writeLocalNotifications(next);
+          return next;
+        });
+        if (currentUser?.role === "admin" && !incomingNotif.read) {
+          showToast(incomingNotif.message, "info");
+        }
+      },
+    });
+
     return () => {
       isMounted = false;
       unsubscribeRealtime();
+      unsubscribeAudits();
+      unsubscribeBorrowing();
     };
   }, [currentUser?.id]);
 
+  // ── Role-Specific Default Landing View & Overdue Monitor ─────────────
   // ── Filtering, Search & Sorting ──────────────────────────────────
-  const [selectedFacilityId, setSelectedFacilityId] = useState<string>("ALL");
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string>(() =>
+    currentUser?.role === "admin"
+      ? "ALL"
+      : currentUser?.facilityId || DEFAULT_FACILITY_ID,
+  );
   const [selectedRoomId, setSelectedRoomId] = useState<string>("ALL");
   const mainContentRef = useRef<HTMLElement>(null);
 
+  // Recolour the whole UI accent palette to match the selected company.
+  // The Property Custodian gets a dedicated accent while viewing all facilities.
+  useLayoutEffect(() => {
+    const isCustodianAllFacilities =
+      currentUser?.role === "admin" && selectedFacilityId === "ALL";
+    const activeFacility =
+      selectedFacilityId !== "ALL"
+        ? getFacility(selectedFacilityId, facilities)
+        : null;
+    applyTenantTheme(
+      isCustodianAllFacilities
+        ? CUSTODIAN_ALL_FACILITIES_ACCENT
+        : getFacilityAccent(activeFacility),
+    );
+  }, [selectedFacilityId, facilities, currentUser?.role]);
+
+  // Borrowing & tickets are exclusive to KM100; hide and exit the view for
+  // any other company.
+  const supportsBorrowing = useMemo(
+    () => facilitySupportsBorrowing(selectedFacilityId, facilities),
+    [selectedFacilityId, facilities],
+  );
+
+  useEffect(() => {
+    if (!supportsBorrowing && selectedRoomId === "BORROWING") {
+      setSelectedRoomId("ALL");
+    }
+  }, [supportsBorrowing, selectedRoomId]);
+
   const handleSelectFacility = useCallback(
     (facId: string) => {
-      setSelectedFacilityId(facId);
+      const targetFacilityId =
+        currentUser?.role === "admin"
+          ? facId
+          : currentUser?.facilityId || DEFAULT_FACILITY_ID;
+      setSelectedFacilityId(targetFacilityId);
       if (selectedRoomId !== "ALL") {
         const activeRoom = rooms.find((r) => r.id === selectedRoomId);
         if (
-          facId !== "ALL" &&
-          normalizeFacilityId(activeRoom?.facility, facilities) !== facId
+          targetFacilityId !== "ALL" &&
+          normalizeFacilityId(activeRoom?.facility, facilities) !==
+            targetFacilityId
         ) {
           setSelectedRoomId("ALL");
         }
       }
     },
-    [rooms, selectedRoomId, facilities],
+    [currentUser?.role, currentUser?.facilityId, rooms, selectedRoomId, facilities],
   );
 
   // Smoothly reset scroll position to top on room/view switch
@@ -474,6 +649,48 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!currentUser) return;
+    if (!supportsBorrowing) return;
+    if (currentUser.role === "instructor" || currentUser.role === "student") {
+      setSelectedRoomId((prev) => (prev === "ALL" ? "BORROWING" : prev));
+    }
+  }, [currentUser?.id, currentUser?.role, supportsBorrowing]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const runOverdueCheck = () => {
+      const result = detectOverdueTickets(
+        borrowTickets,
+        custodianNotifications,
+      );
+      if (!result.changed && result.newNotifications.length === 0) return;
+      if (result.changed) {
+        setBorrowTickets(result.tickets);
+        writeLocalBorrowTickets(result.tickets);
+        result.tickets
+          .filter((t) => t.status === "overdue")
+          .forEach((t) => borrowService.upsertTicket(t));
+      }
+      if (result.newNotifications.length > 0) {
+        setCustodianNotifications((prev) => {
+          const next = [...result.newNotifications, ...prev];
+          writeLocalNotifications(next);
+          return next;
+        });
+        result.newNotifications.forEach((n) =>
+          borrowService.upsertNotification(n),
+        );
+        if (currentUser.role === "admin") {
+          showToast(result.newNotifications[0].message, "error");
+        }
+      }
+    };
+    runOverdueCheck();
+    const timer = window.setInterval(runOverdueCheck, 60000);
+    return () => window.clearInterval(timer);
+  }, [currentUser, borrowTickets, custodianNotifications, showToast]);
+
   // ── Derived Data ────────────────────────────────────────────────
   const currentRoom = useMemo(() => {
     return rooms.find((r) => r.id === selectedRoomId);
@@ -508,14 +725,35 @@ export function App() {
 
   const availableCategories = useMemo(() => {
     const catCol = columns.find((c) => c.id === "category");
-    if (catCol?.options && catCol.options.length > 0) {
-      return catCol.options;
+    const seen = new Set<string>();
+    const merged: string[] = [];
+
+    const addOption = (raw?: string) => {
+      const val = String(raw ?? "").trim();
+      if (!val) return;
+      const lower = val.toLowerCase();
+      if (seen.has(lower)) return;
+      seen.add(lower);
+      merged.push(val);
+    };
+
+    if (catCol?.options) {
+      catCol.options.forEach(addOption);
     }
-    const set = new Set<string>();
+
+    const extraFromItems: string[] = [];
     items.forEach((it) => {
-      if (it.category) set.add(it.category);
+      const val = String(it.category ?? "").trim();
+      if (!val) return;
+      const lower = val.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        extraFromItems.push(val);
+      }
     });
-    return Array.from(set);
+    extraFromItems.sort((a, b) => a.localeCompare(b));
+
+    return [...merged, ...extraFromItems];
   }, [columns, items]);
 
   // Facility-scoped rooms & items
@@ -561,8 +799,29 @@ export function App() {
     return columns.filter((col) => hiddenColumnIds.indexOf(col.id) === -1);
   }, [columns, hiddenColumnIds]);
 
+  const searchableTextByItemId = useMemo(() => {
+    const index = new Map<string, string>();
+    for (const item of items) {
+      index.set(
+        item.id,
+        Object.entries(item)
+          .filter(
+            ([key]) =>
+              key !== "id" &&
+              key !== "roomId" &&
+              key !== "createdAt" &&
+              key !== "updatedAt",
+          )
+          .map(([, value]) => String(value).toLowerCase())
+          .join(" "),
+      );
+    }
+    return index;
+  }, [items]);
+
   // Filtered and sorted dataset
   const filteredItems = useMemo(() => {
+    const query = deferredSearchQuery.trim().toLowerCase();
     return items
       .filter((item) => {
         if (selectedRoomId !== "ALL") {
@@ -576,7 +835,12 @@ export function App() {
             return false;
           }
         }
-        if (categoryFilter !== "ALL" && item.category !== categoryFilter)
+        if (
+          categoryFilter !== "ALL" &&
+          String(item.category ?? "")
+            .trim()
+            .toLowerCase() !== categoryFilter.trim().toLowerCase()
+        )
           return false;
         if (
           conditionFilter !== "ALL" &&
@@ -589,19 +853,11 @@ export function App() {
         if (needsAttentionFilter && !isNeedsAttention(item)) return false;
         if (outOfStockFilter && !isOutOfStockOrEmpty(item)) return false;
 
-        if (deferredSearchQuery.trim() !== "") {
-          const q = deferredSearchQuery.toLowerCase();
-          const matches = Object.entries(item).some(([k, val]) => {
-            if (
-              k === "id" ||
-              k === "roomId" ||
-              k === "createdAt" ||
-              k === "updatedAt"
-            )
-              return false;
-            return String(val).toLowerCase().includes(q);
-          });
-          if (!matches) return false;
+        if (
+          query &&
+          !searchableTextByItemId.get(item.id)?.includes(query)
+        ) {
+          return false;
         }
         return true;
       })
@@ -631,6 +887,7 @@ export function App() {
     needsAttentionFilter,
     outOfStockFilter,
     deferredSearchQuery,
+    searchableTextByItemId,
     sortField,
     sortDirection,
   ]);
@@ -663,11 +920,41 @@ export function App() {
   );
 
   // ── Item Quantity Direct Manipulation ───────────────────────────
+  const recordInventoryLog = useCallback(
+    (
+      item: InventoryItem,
+      action: InventoryLogAction,
+      previousQty: number,
+      newQty: number,
+    ) => {
+      const entry: InventoryLogEntry = {
+        id: `log-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        itemId: item.id,
+        itemName: item.name,
+        facilityId: normalizeFacilityId(item.facility, facilities),
+        roomId: item.roomId,
+        action,
+        previousQty,
+        newQty,
+        qtyDelta: newQty - previousQty,
+        timestamp: new Date().toISOString(),
+      };
+      setInventoryLogs((prev) => {
+        const next = [entry, ...prev];
+        writeLocalInventoryLogs(next);
+        return next;
+      });
+      inventoryLogService.appendLog(entry);
+    },
+    [facilities],
+  );
+
   const handleQuantityChange = useCallback(
     async (itemId: string, delta: number) => {
       const target = itemsRef.current.find((it) => it.id === itemId);
       if (!target) return;
-      const newQty = Math.max(0, (Number(target.quantity) || 0) + delta);
+      const prevQty = Number(target.quantity) || 0;
+      const newQty = Math.max(0, prevQty + delta);
       const now = new Date().toISOString();
       localMutationVersionRef.current += 1;
 
@@ -676,6 +963,7 @@ export function App() {
           it.id === itemId ? { ...it, quantity: newQty, updatedAt: now } : it,
         ),
       );
+      recordInventoryLog(target, "updated", prevQty, newQty);
 
       const ok = await inventoryService.updateQuantity(itemId, newQty);
       if (!ok && currentUser) {
@@ -690,6 +978,8 @@ export function App() {
 
   const handleSetQuantity = useCallback(
     async (itemId: string, newQty: number) => {
+      const target = itemsRef.current.find((it) => it.id === itemId);
+      const prevQty = Number(target?.quantity) || 0;
       const val = Math.max(0, Number.isFinite(newQty) ? newQty : 0);
       const now = new Date().toISOString();
       localMutationVersionRef.current += 1;
@@ -699,6 +989,9 @@ export function App() {
           it.id === itemId ? { ...it, quantity: val, updatedAt: now } : it,
         ),
       );
+      if (target && prevQty !== val) {
+        recordInventoryLog(target, "updated", prevQty, val);
+      }
 
       const ok = await inventoryService.updateQuantity(itemId, val);
       if (!ok && currentUser) {
@@ -914,6 +1207,7 @@ export function App() {
           localMutationVersionRef.current += 1;
           setItems((prev) => prev.filter((i) => i.id !== item.id));
           setSelectedIds((prev) => prev.filter((id) => id !== item.id));
+          recordInventoryLog(item, "deleted", Number(item.quantity) || 0, 0);
           setConfirmDialog(null);
           const ok = await inventoryService.deleteItem(item.id);
           if (ok) {
@@ -980,8 +1274,11 @@ export function App() {
       if (!file) return;
       try {
         const { analyzeSpreadsheet } = await import("./utils/importParse");
-        const analysis = await analyzeSpreadsheet(file);
-        if (analysis.totalItems === 0) {
+        const analysis = await analyzeSpreadsheet(file, columns);
+        if (
+          analysis.totalItems === 0 &&
+          (!analysis.columnMappings || analysis.columnMappings.length === 0)
+        ) {
           showToast("No valid inventory items found in the file.", "error");
           return;
         }
@@ -995,6 +1292,37 @@ export function App() {
       }
     };
     input.click();
+  };
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const { downloadImportTemplate } = await import("./utils/importParse");
+      downloadImportTemplate(columns);
+      showToast("Downloaded KM100_Import_Template.xlsx", "success");
+    } catch (err) {
+      showToast(
+        "Failed to generate template: " +
+          (err instanceof Error ? err.message : String(err)),
+        "error",
+      );
+    }
+  };
+
+  const syncColumnsFromImport = async (
+    analysis: ImportAnalysis,
+  ): Promise<boolean> => {
+    const { reconcileColumnsWithImport } = await import("./utils/importParse");
+    const reconciled = reconcileColumnsWithImport(columns, analysis);
+    if (!reconciled.changed) return true;
+
+    setColumns(reconciled.columns);
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_COLUMNS,
+        JSON.stringify(reconciled.columns),
+      );
+    } catch {}
+    return inventoryService.saveColumns(reconciled.columns);
   };
 
   const handleImportDirect = async () => {
@@ -1046,11 +1374,12 @@ export function App() {
     setItems((prev) => [...mappedItems, ...prev]);
     setImportAnalysis(null);
 
-    const [roomsOk, itemsOk] = await Promise.all([
+    const [roomsOk, itemsOk, colsOk] = await Promise.all([
       inventoryService.upsertRoomsBatch(addedRooms),
       inventoryService.upsertItemsBatch(mappedItems),
+      syncColumnsFromImport(importAnalysis),
     ]);
-    if (roomsOk && itemsOk) {
+    if (roomsOk && itemsOk && colsOk) {
       showToast(
         `Successfully imported ${mappedItems.length} items across ${importAnalysis.roomsList.length} rooms`,
         "success",
@@ -1090,8 +1419,11 @@ export function App() {
     setItems((prev) => [...mappedItems, ...prev]);
     setImportAnalysis(null);
 
-    const ok = await inventoryService.upsertItemsBatch(mappedItems);
-    if (ok) {
+    const [ok, colsOk] = await Promise.all([
+      inventoryService.upsertItemsBatch(mappedItems),
+      syncColumnsFromImport(importAnalysis),
+    ]);
+    if (ok && colsOk) {
       showToast(
         `Added ${mappedItems.length} items to "${targetRoomName}"`,
         "success",
@@ -1166,13 +1498,16 @@ export function App() {
         setImportAnalysis(null);
         setConfirmDialog(null);
 
-        const ok = await inventoryService.replaceAllInCloud(
-          newRooms,
-          mappedItems,
-          obsoleteRoomIds,
-          obsoleteItemIds,
-        );
-        if (ok) {
+        const [ok, colsOk] = await Promise.all([
+          inventoryService.replaceAllInCloud(
+            newRooms,
+            mappedItems,
+            obsoleteRoomIds,
+            obsoleteItemIds,
+          ),
+          syncColumnsFromImport(snapshot),
+        ]);
+        if (ok && colsOk) {
           showToast(
             `Replaced entire catalog with ${mappedItems.length} items from spreadsheet`,
             "success",
@@ -1513,6 +1848,12 @@ export function App() {
                 );
               } catch {}
             }
+            setSelectedFacilityId(
+              cleanUser.role === "admin"
+                ? "ALL"
+                : cleanUser.facilityId || DEFAULT_FACILITY_ID,
+            );
+            setSelectedRoomId("ALL");
             setCurrentUser(cleanUser);
             showToast(`Welcome, ${cleanUser.fullName}!`, "success");
           }}
@@ -1538,6 +1879,7 @@ export function App() {
         }}
         onExportExcel={handleExportExcel}
         onExportCsv={() => downloadInventoryCsv(filteredItems, rooms, columns)}
+        onDownloadTemplate={handleDownloadTemplate}
         onTriggerUploadExcel={handleTriggerUploadExcel}
         onOpenMobileMenu={() => setIsMobileNavOpen(true)}
         onToggleSidebar={toggleSidebar}
@@ -1549,6 +1891,16 @@ export function App() {
         currentRoom={currentRoom}
         currentUser={currentUser}
         onSignOut={handleRequestSignOut}
+        notifications={custodianNotifications}
+        onMarkNotificationsRead={() => {
+          setCustodianNotifications((prev) => {
+            const next = prev.map((n) => ({ ...n, read: true }));
+            writeLocalNotifications(next);
+            next.forEach((n) => borrowService.upsertNotification(n));
+            return next;
+          });
+        }}
+        onOpenBorrowCenter={() => setSelectedRoomId("BORROWING")}
       />
 
       <div className="flex flex-1 overflow-hidden">
@@ -1559,6 +1911,7 @@ export function App() {
             facilities={facilities}
             selectedRoomId={selectedRoomId}
             selectedFacilityId={selectedFacilityId}
+            assignedFacilityId={currentUser?.facilityId || DEFAULT_FACILITY_ID}
             onSelectFacility={handleSelectFacility}
             onAddFacility={handleAddFacility}
             onEditFacility={handleEditFacility}
@@ -1570,6 +1923,18 @@ export function App() {
             totalItemsCount={facilityScopedItems.length}
             roomItemCounts={roomItemCounts}
             roomAttentionCounts={roomAttentionCounts}
+            pendingAuditsCount={
+              audits.filter((a) => getOverallSessionStatus(a) !== "completed")
+                .length
+            }
+            pendingBorrowCount={
+              borrowTickets.filter(
+                (t) =>
+                  t.status === "pending_instructor" ||
+                  t.status === "borrowed" ||
+                  t.status === "overdue",
+              ).length
+            }
             userRole={currentUser?.role}
           />
         )}
@@ -1577,7 +1942,7 @@ export function App() {
         {/* ── Main Content Area ────────────────────────────────────── */}
         <main
           ref={mainContentRef}
-          className="flex-1 flex flex-col min-w-0 overflow-y-auto scroll-smooth [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-200 dark:[&::-webkit-scrollbar-track]:bg-slate-800 [&::-webkit-scrollbar-thumb]:bg-amber-500 dark:[&::-webkit-scrollbar-thumb]:bg-amber-400 [&::-webkit-scrollbar-thumb:hover]:bg-amber-600 dark:[&::-webkit-scrollbar-thumb:hover]:bg-amber-300"
+          className="flex-1 flex flex-col min-w-0 overflow-y-auto scroll-smooth [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-200 dark:[&::-webkit-scrollbar-track]:bg-slate-800 [&::-webkit-scrollbar-thumb]:bg-primary-500 dark:[&::-webkit-scrollbar-thumb]:bg-primary-400 [&::-webkit-scrollbar-thumb:hover]:bg-primary-600 dark:[&::-webkit-scrollbar-thumb:hover]:bg-primary-300"
         >
           <div
             key={selectedRoomId}
@@ -1591,93 +1956,393 @@ export function App() {
                 roomItemCounts={roomItemCounts}
                 onSelectRoom={setSelectedRoomId}
                 onAddItem={handleAddItem}
+                onOpenBarcodeScanner={() => setIsBarcodeScanOpen(true)}
                 selectedFacilityId={selectedFacilityId}
                 facilities={facilities}
+                inventoryLogs={
+                  selectedFacilityId === "ALL"
+                    ? inventoryLogs
+                    : inventoryLogs.filter(
+                        (l) => l.facilityId === selectedFacilityId,
+                      )
+                }
               />
             )}
 
-            {/* Individual Room Header */}
-            {selectedRoomId !== "ALL" && !currentRoom && (
-              <div className="p-3 sm:p-4 bg-amber-50/70 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900/50 flex items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm font-medium text-amber-900 dark:text-amber-200">
-                  The selected room is no longer available.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRoomId("ALL")}
-                  className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold cursor-pointer shrink-0"
-                >
-                  Back to All Rooms
-                </button>
-              </div>
+            {/* Pre- & Post-Inventory Audit Center */}
+            {selectedRoomId === "AUDITS" && (
+              <Suspense fallback={<ModalSkeleton size="lg" />}>
+                <AuditCenter
+                audits={audits}
+                facilities={facilities}
+                rooms={rooms}
+                items={items}
+                selectedFacilityId={selectedFacilityId}
+                currentUser={currentUser}
+                onSaveAudit={async (session) => {
+                  setAudits((prev) => {
+                    const exists = prev.some((a) => a.id === session.id);
+                    const next = exists
+                      ? prev.map((a) => (a.id === session.id ? session : a))
+                      : [session, ...prev];
+                    writeLocalAudits(next);
+                    return next;
+                  });
+                  const synced = await auditService.upsertAudit(session);
+                  showToast(
+                    synced
+                      ? `Audit "${session.title}" saved and synced.`
+                      : `Audit "${session.title}" saved locally.`,
+                    "success",
+                  );
+                }}
+                onDeleteAudit={async (id) => {
+                  setAudits((prev) => {
+                    const next = prev.filter((a) => a.id !== id);
+                    writeLocalAudits(next);
+                    return next;
+                  });
+                  await auditService.deleteAudit(id);
+                  showToast("Audit schedule deleted.", "success");
+                }}
+                onBackToOverview={() => setSelectedRoomId("ALL")}
+                />
+              </Suspense>
             )}
 
-            {selectedRoomId !== "ALL" && currentRoom && (
-              <div className="p-3 sm:p-4 lg:p-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-                <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => setSelectedRoomId("ALL")}
-                        className="text-xs text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 font-semibold"
-                      >
-                        {getFacility(currentRoom.facility, facilities).name}
-                      </button>
-                      <span className="text-slate-400 text-xs">/</span>
-                      <h2 className="text-lg sm:text-xl font-heading font-bold tracking-tight text-slate-900 dark:text-white">
-                        {currentRoom.name}
-                      </h2>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {currentRoom.description || "Room inventory"} &bull;{" "}
-                      {roomItemCounts[currentRoom.id]?.unique || 0} items,{" "}
-                      {(
-                        roomItemCounts[currentRoom.id]?.totalQty || 0
-                      ).toLocaleString()}{" "}
-                      units
-                    </p>
-                  </div>
+            {/* Equipment Borrowing & Ticket System */}
+            {selectedRoomId === "BORROWING" && supportsBorrowing && (
+              <Suspense fallback={<ModalSkeleton size="lg" />}>
+                <BorrowCenter
+                tickets={
+                  detectOverdueTickets(borrowTickets, custodianNotifications)
+                    .tickets
+                }
+                facilities={facilities}
+                rooms={rooms}
+                items={items}
+                selectedFacilityId={selectedFacilityId}
+                currentUser={currentUser}
+                onCreateTicket={async (ticket, issueImmediately) => {
+                  if (issueImmediately && currentUser) {
+                    const { ticket: issued, notification } =
+                      approveAndBorrowTicket(ticket, currentUser);
+                    setBorrowTickets((prev) => {
+                      const next = [issued, ...prev];
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    setCustodianNotifications((prev) => {
+                      const next = [notification, ...prev];
+                      writeLocalNotifications(next);
+                      return next;
+                    });
+                    const targetItem = itemsRef.current.find(
+                      (i) => i.id === issued.itemId,
+                    );
+                    if (targetItem) {
+                      const prevQty = Number(targetItem.quantity) || 0;
+                      const nextQty = Math.max(0, prevQty - issued.quantity);
+                      const updatedItem: InventoryItem = {
+                        ...targetItem,
+                        quantity: nextQty,
+                        deployedTo: `${issued.studentName} (via ${issued.instructorName})`,
+                        deployedLocation: issued.roomName,
+                        updatedAt: new Date().toISOString(),
+                      };
+                      setItems((prev) =>
+                        prev.map((i) =>
+                          i.id === updatedItem.id ? updatedItem : i,
+                        ),
+                      );
+                      recordInventoryLog(
+                        updatedItem,
+                        "updated",
+                        prevQty,
+                        nextQty,
+                      );
+                      inventoryService.upsertItem(updatedItem);
+                    }
+                    await Promise.all([
+                      borrowService.upsertTicket(issued),
+                      borrowService.upsertNotification(notification),
+                    ]);
+                    showToast(
+                      `Issued ${issued.itemName} to ${issued.studentName}. Property Custodian notified.`,
+                      "success",
+                    );
+                    return;
+                  }
+                  setBorrowTickets((prev) => {
+                    const next = [ticket, ...prev];
+                    writeLocalBorrowTickets(next);
+                    return next;
+                  });
+                  await borrowService.upsertTicket(ticket);
+                  showToast(
+                    `Borrow ticket ${ticket.ticketNumber} submitted for instructor approval.`,
+                    "success",
+                  );
+                }}
+                onApproveAndBorrow={async (ticket) => {
+                  if (!currentUser) return;
+                  const { ticket: issued, notification } =
+                    approveAndBorrowTicket(ticket, currentUser);
+                  setBorrowTickets((prev) => {
+                    const next = prev.map((t) =>
+                      t.id === issued.id ? issued : t,
+                    );
+                    writeLocalBorrowTickets(next);
+                    return next;
+                  });
+                  setCustodianNotifications((prev) => {
+                    const next = [notification, ...prev];
+                    writeLocalNotifications(next);
+                    return next;
+                  });
+                  const targetItem = itemsRef.current.find(
+                    (i) => i.id === issued.itemId,
+                  );
+                  if (targetItem) {
+                    const prevQty = Number(targetItem.quantity) || 0;
+                    const nextQty = Math.max(0, prevQty - issued.quantity);
+                    const updatedItem: InventoryItem = {
+                      ...targetItem,
+                      quantity: nextQty,
+                      deployedTo: `${issued.studentName} (via ${issued.instructorName})`,
+                      deployedLocation: issued.roomName,
+                      updatedAt: new Date().toISOString(),
+                    };
+                    setItems((prev) =>
+                      prev.map((i) =>
+                        i.id === updatedItem.id ? updatedItem : i,
+                      ),
+                    );
+                    recordInventoryLog(
+                      updatedItem,
+                      "updated",
+                      prevQty,
+                      nextQty,
+                    );
+                    inventoryService.upsertItem(updatedItem);
+                  }
+                  await Promise.all([
+                    borrowService.upsertTicket(issued),
+                    borrowService.upsertNotification(notification),
+                  ]);
+                  showToast(
+                    `Issued ${issued.itemName} to ${issued.studentName}. Property Custodian notified.`,
+                    "success",
+                  );
+                }}
+                onApproveTicket={async (ticket) => {
+                  if (!currentUser) return;
+                  const { ticket: updated, notification } = approveBorrowTicket(
+                    ticket,
+                    currentUser,
+                  );
+                  setBorrowTickets((prev) => {
+                    const next = prev.map((t) =>
+                      t.id === updated.id ? updated : t,
+                    );
+                    writeLocalBorrowTickets(next);
+                    return next;
+                  });
+                  setCustodianNotifications((prev) => {
+                    const next = [notification, ...prev];
+                    writeLocalNotifications(next);
+                    return next;
+                  });
+                  await Promise.all([
+                    borrowService.upsertTicket(updated),
+                    borrowService.upsertNotification(notification),
+                  ]);
+                  showToast(
+                    `Approved ${updated.ticketNumber}. Property Custodian notified.`,
+                    "success",
+                  );
+                }}
+                onRejectTicket={async (ticket, reason) => {
+                  const updated = rejectBorrowTicket(ticket, reason);
+                  setBorrowTickets((prev) => {
+                    const next = prev.map((t) =>
+                      t.id === updated.id ? updated : t,
+                    );
+                    writeLocalBorrowTickets(next);
+                    return next;
+                  });
+                  await borrowService.upsertTicket(updated);
+                  showToast(`Ticket ${updated.ticketNumber} declined.`, "info");
+                }}
+                onMarkBorrowed={async (ticket) => {
+                  const updated = markTicketBorrowed(ticket);
+                  setBorrowTickets((prev) => {
+                    const next = prev.map((t) =>
+                      t.id === updated.id ? updated : t,
+                    );
+                    writeLocalBorrowTickets(next);
+                    return next;
+                  });
+                  await borrowService.upsertTicket(updated);
+                  showToast(
+                    `Marked ${updated.ticketNumber} as borrowed.`,
+                    "success",
+                  );
+                }}
+                onMarkReturned={async (ticket) => {
+                  const { ticket: updated, notification } =
+                    markTicketReturned(ticket);
+                  setBorrowTickets((prev) => {
+                    const next = prev.map((t) =>
+                      t.id === updated.id ? updated : t,
+                    );
+                    writeLocalBorrowTickets(next);
+                    return next;
+                  });
+                  setCustodianNotifications((prev) => {
+                    const next = [notification, ...prev];
+                    writeLocalNotifications(next);
+                    return next;
+                  });
+                  const targetItem = itemsRef.current.find(
+                    (i) => i.id === updated.itemId,
+                  );
+                  if (targetItem && ticket.borrowedAt) {
+                    const prevQty = Number(targetItem.quantity) || 0;
+                    const nextQty = prevQty + updated.quantity;
+                    const updatedItem: InventoryItem = {
+                      ...targetItem,
+                      quantity: nextQty,
+                      deployedTo: "",
+                      deployedLocation: "",
+                      updatedAt: new Date().toISOString(),
+                    };
+                    setItems((prev) =>
+                      prev.map((i) =>
+                        i.id === updatedItem.id ? updatedItem : i,
+                      ),
+                    );
+                    recordInventoryLog(
+                      updatedItem,
+                      "updated",
+                      prevQty,
+                      nextQty,
+                    );
+                    inventoryService.upsertItem(updatedItem);
+                  }
+                  await Promise.all([
+                    borrowService.upsertTicket(updated),
+                    borrowService.upsertNotification(notification),
+                  ]);
+                  showToast(
+                    `${updated.itemName} marked returned. Property Custodian notified.`,
+                    "success",
+                  );
+                }}
+                onBackToOverview={() => setSelectedRoomId("ALL")}
+                />
+              </Suspense>
+            )}
 
-                  <div
-                    id="tour-add-item"
-                    className="flex items-center gap-1.5 sm:gap-2 shrink-0"
+            {/* Individual Room Header */}
+            {selectedRoomId !== "ALL" &&
+              selectedRoomId !== "AUDITS" &&
+              selectedRoomId !== "BORROWING" &&
+              !currentRoom && (
+                <div className="p-3 sm:p-4 bg-caution-50/70 dark:bg-caution-950/30 border-b border-caution-200 dark:border-caution-900/50 flex items-center justify-between gap-3">
+                  <p className="text-xs sm:text-sm font-medium text-caution-900 dark:text-caution-200">
+                    The selected room is no longer available.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRoomId("ALL")}
+                    className="px-3 py-1.5 rounded-lg bg-caution-700 hover:bg-caution-800 text-white text-xs font-semibold cursor-pointer shrink-0"
                   >
-                    <button
-                      onClick={() => {
-                        setEditingRoom(currentRoom);
-                        setIsRoomModalOpen(true);
-                      }}
-                      className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                      title="Rename room"
-                      aria-label="Rename room"
-                    >
-                      <Edit size={14} />
-                      <span className="hidden sm:inline">Rename</span>
-                    </button>
+                    Back to All Rooms
+                  </button>
+                </div>
+              )}
 
-                    <button
-                      onClick={() => confirmDeleteRoom(currentRoom)}
-                      className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                      title="Delete room"
-                      aria-label="Delete room"
-                    >
-                      <Trash2 size={14} />
-                      <span className="hidden sm:inline">Delete</span>
-                    </button>
+            {selectedRoomId !== "ALL" &&
+              selectedRoomId !== "AUDITS" &&
+              selectedRoomId !== "BORROWING" &&
+              currentRoom && (
+                <div className="p-3 sm:p-4 lg:p-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                  <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setSelectedRoomId("ALL")}
+                          className="text-xs text-primary-700 dark:text-primary-400 hover:underline flex items-center gap-1 font-semibold"
+                        >
+                          {getFacility(currentRoom.facility, facilities).name}
+                        </button>
+                        <span className="text-slate-500 text-xs">/</span>
+                        <h2 className="text-lg sm:text-xl font-heading font-bold tracking-tight text-slate-900 dark:text-white">
+                          {currentRoom.name}
+                        </h2>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {currentRoom.description || "Room inventory"} &bull;{" "}
+                        {roomItemCounts[currentRoom.id]?.unique || 0} items,{" "}
+                        {(
+                          roomItemCounts[currentRoom.id]?.totalQty || 0
+                        ).toLocaleString()}{" "}
+                        units
+                      </p>
+                    </div>
 
-                    <button
-                      onClick={() => {
-                        setEditingItem(null);
-                        setIsItemModalOpen(true);
-                      }}
-                      className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-amber-700 hover:bg-amber-800 text-white shadow-sm shadow-amber-600/20 transition-all active:scale-[0.98] cursor-pointer"
+                    <div
+                      id="tour-add-item"
+                      className="flex items-center gap-1.5 sm:gap-2 shrink-0"
                     >
-                      <Plus size={16} /> Add item
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsBarcodeScanOpen(true)}
+                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 transition-colors cursor-pointer"
+                        title="Scan or look up QR code"
+                        aria-label="Scan or look up QR code"
+                      >
+                        <QrCode size={14} />
+                        <span className="hidden sm:inline">Scan QR Code</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setEditingRoom(currentRoom);
+                          setIsRoomModalOpen(true);
+                        }}
+                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 transition-colors cursor-pointer"
+                        title="Rename room"
+                        aria-label="Rename room"
+                      >
+                        <Edit size={14} />
+                        <span className="hidden sm:inline">Rename</span>
+                      </button>
+
+                      <button
+                        onClick={() => confirmDeleteRoom(currentRoom)}
+                        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                        title="Delete room"
+                        aria-label="Delete room"
+                      >
+                        <Trash2 size={14} />
+                        <span className="hidden sm:inline">Delete</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setEditingItem(null);
+                          setIsItemModalOpen(true);
+                        }}
+                        className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm shadow-primary-600/20 transition-all active:scale-[0.98] cursor-pointer"
+                      >
+                        <Plus size={16} /> Add item
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* ── Table & Interactive Control Area ───────────────────── */}
             <div className="flex-1 p-2.5 sm:p-4 lg:p-6 flex flex-col min-h-0">
@@ -1702,15 +2367,15 @@ export function App() {
                       !needsAttentionFilter &&
                       !outOfStockFilter &&
                       conditionFilter === "ALL"
-                        ? "bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-800"
+                        ? "bg-primary-50 ring-1 ring-primary-200 dark:bg-primary-950/40 dark:ring-primary-800"
                         : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                     }`}
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
                       <Package size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 truncate">
                         Items
                       </span>
                       <span className="mt-0.5 flex items-baseline gap-1">
@@ -1736,12 +2401,12 @@ export function App() {
                       <Layers size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 truncate">
                         Units in stock
                       </span>
                       <span className="mt-0.5 flex items-baseline gap-1">
                         <span
-                          className="text-base sm:text-lg font-bold leading-none tabular-nums text-emerald-600 dark:text-emerald-400 truncate"
+                          className="text-base sm:text-lg font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400 truncate"
                           title={`${roomScopedItems
                             .reduce(
                               (acc, it) => acc + (Number(it.quantity) || 0),
@@ -1777,7 +2442,7 @@ export function App() {
                       <AlertTriangle size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 truncate">
                         Need attention
                       </span>
                       <span className="mt-0.5 flex items-baseline gap-1">
@@ -1800,20 +2465,20 @@ export function App() {
                     aria-pressed={outOfStockFilter}
                     className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-left transition-all duration-200 cursor-pointer ${
                       outOfStockFilter
-                        ? "bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-800"
+                        ? "bg-primary-50 ring-1 ring-primary-200 dark:bg-primary-950/40 dark:ring-primary-800"
                         : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
                     }`}
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
                       <PackageX size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">
+                      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-400 truncate">
                         Out of stock
                       </span>
                       <span className="mt-0.5 flex items-baseline gap-1">
                         <span
-                          className="text-base sm:text-lg font-bold leading-none tabular-nums text-amber-700 dark:text-amber-400 truncate"
+                          className="text-base sm:text-lg font-bold leading-none tabular-nums text-caution-700 dark:text-caution-400 truncate"
                           title={`${outOfStockCount.toLocaleString()} out of stock items`}
                         >
                           {outOfStockCount.toLocaleString()}
@@ -1830,7 +2495,7 @@ export function App() {
                 >
                   {/* Search box with keyboard shortcut indicator */}
                   <div className="relative flex-1 min-w-[220px]">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                       <Search size={16} />
                     </div>
                     <input
@@ -1839,7 +2504,7 @@ export function App() {
                       placeholder="Search items, category, or serial no."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-slate-100 placeholder-slate-400 transition-colors"
+                      className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-slate-100 placeholder-slate-500 transition-colors"
                     />
                     {searchQuery && (
                       <button
@@ -1847,7 +2512,7 @@ export function App() {
                         onClick={() => setSearchQuery("")}
                         aria-label="Clear search query"
                         title="Clear search"
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-600 cursor-pointer"
                       >
                         <X size={15} />
                       </button>
@@ -1859,7 +2524,7 @@ export function App() {
                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full md:w-auto">
                       {/* Category Filter */}
                       <div className="flex-1 min-w-[135px] flex items-center gap-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 sm:px-3 py-2">
-                        <Filter size={14} className="text-slate-400 shrink-0" />
+                        <Filter size={14} className="text-slate-500 shrink-0" />
                         <select
                           value={categoryFilter}
                           onChange={(e) => setCategoryFilter(e.target.value)}
@@ -1944,6 +2609,31 @@ export function App() {
                   onMove={handleBulkMove}
                   onSetStatus={handleBulkSetStatus}
                   onExportExcel={handleBulkExportExcel}
+                  onPrintQrSheet={async () => {
+                    const selectedSet = new Set(selectedIds);
+                    const selected = items.filter((i) => selectedSet.has(i.id));
+                    if (selected.length === 0) return;
+                    const newlyTagged = await printQrLabelsSheet(
+                      selected,
+                      rooms,
+                      facilities,
+                    );
+                    if (newlyTagged.length > 0) {
+                      const taggedMap = new Map(
+                        newlyTagged.map((it) => [it.id, it]),
+                      );
+                      setItems((prev) =>
+                        prev.map((it) => taggedMap.get(it.id) || it),
+                      );
+                      await inventoryService.upsertItemsBatch(newlyTagged);
+                    }
+                    showToast(
+                      `Prepared QR sheet for ${selected.length} ${
+                        selected.length === 1 ? "item" : "items"
+                      }.`,
+                      "success",
+                    );
+                  }}
                   onDelete={handleBulkDelete}
                 />
 
@@ -1971,6 +2661,7 @@ export function App() {
                     selectedIds={selectedIds}
                     onToggleSelect={handleToggleSelect}
                     onToggleSelectAll={handleToggleSelectPage}
+                    scrollContainerRef={mainContentRef}
                   />
                 </div>
               </div>
@@ -1986,6 +2677,7 @@ export function App() {
           facilities={facilities}
           selectedRoomId={selectedRoomId}
           selectedFacilityId={selectedFacilityId}
+          assignedFacilityId={currentUser?.facilityId || DEFAULT_FACILITY_ID}
           onSelectFacility={handleSelectFacility}
           onAddFacility={handleAddFacility}
           onEditFacility={handleEditFacility}
@@ -2009,6 +2701,18 @@ export function App() {
             confirmDeleteRoom(room);
           }}
           onClose={() => setIsMobileNavOpen(false)}
+          pendingAuditsCount={
+            audits.filter((a) => getOverallSessionStatus(a) !== "completed")
+              .length
+          }
+          pendingBorrowCount={
+            borrowTickets.filter(
+              (t) =>
+                t.status === "pending_instructor" ||
+                t.status === "borrowed" ||
+                t.status === "overdue",
+            ).length
+          }
           userRole={currentUser?.role}
         />
       )}
@@ -2027,13 +2731,19 @@ export function App() {
             selectedRoomId={selectedRoomId}
             onSave={async (savedItem) => {
               const isEdit = Boolean(editingItem && editingItem.id);
+              const prevQty = isEdit ? Number(editingItem?.quantity) || 0 : 0;
+              const nextQty = Number(savedItem.quantity) || 0;
               localMutationVersionRef.current += 1;
               if (isEdit) {
                 setItems((prev) =>
                   prev.map((i) => (i.id === savedItem.id ? savedItem : i)),
                 );
+                if (prevQty !== nextQty) {
+                  recordInventoryLog(savedItem, "updated", prevQty, nextQty);
+                }
               } else {
                 setItems((prev) => [savedItem, ...prev]);
+                recordInventoryLog(savedItem, "created", 0, nextQty);
               }
               setIsItemModalOpen(false);
               const ok = await inventoryService.upsertItem(savedItem);
@@ -2187,7 +2897,10 @@ export function App() {
         <Suspense fallback={<ModalSkeleton size="lg" />}>
           <ImportPreviewModal
             analysis={importAnalysis}
+            columns={columns}
             currentRoom={currentRoom}
+            onUpdateAnalysis={setImportAnalysis}
+            onDownloadTemplate={handleDownloadTemplate}
             onCancel={() => setImportAnalysis(null)}
             onImportDirect={handleImportDirect}
             onImportCurrentRoom={handleImportCurrentRoom}
@@ -2214,6 +2927,7 @@ export function App() {
               ? selectedFacilityId
               : undefined
         }
+        facilities={facilities}
       />
 
       {/* ── Action Confirmation Dialog ──────────────────────────────── */}
@@ -2230,7 +2944,7 @@ export function App() {
                 className={`p-2 rounded-xl ${
                   confirmDialog.isDestructive
                     ? "bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
-                    : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400"
+                    : "bg-primary-100 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400"
                 }`}
               >
                 {confirmDialog.icon || <AlertTriangle size={22} />}
@@ -2259,7 +2973,7 @@ export function App() {
                 className={`px-4 py-2 rounded-xl text-xs font-semibold text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer ${
                   confirmDialog.isDestructive
                     ? "bg-rose-600 hover:bg-rose-700"
-                    : "bg-amber-700 hover:bg-amber-800"
+                    : "bg-primary-700 hover:bg-primary-800"
                 }`}
               >
                 {confirmDialog.confirmLabel || "Confirm Action"}
@@ -2314,6 +3028,24 @@ export function App() {
         />
       )}
 
+      {/* ── Barcode & Batch Scanner Lookup Modal ────────────────────── */}
+      {isBarcodeScanOpen && (
+        <Suspense fallback={<ModalSkeleton size="sm" />}>
+          <BarcodeScanModal
+          isOpen={isBarcodeScanOpen}
+          onClose={() => setIsBarcodeScanOpen(false)}
+          items={items}
+          rooms={rooms}
+          facilities={facilities}
+          onSelectRoomAndItem={(roomId, item) => {
+            setSelectedRoomId(roomId);
+            setEditingItem(item);
+            setIsItemModalOpen(true);
+          }}
+          />
+        </Suspense>
+      )}
+
       {/* ── Toast Notifications ─────────────────────────────────────── */}
       {toast && (
         <div
@@ -2324,14 +3056,15 @@ export function App() {
               ? "bg-emerald-600 text-white"
               : toast.type === "error"
                 ? "bg-rose-600 text-white"
-                : "bg-amber-700 text-white"
+                : "bg-primary-700 text-white"
           }`}
         >
-          {toast.type === "success" ? (
-            <Check size={18} />
-          ) : (
-            <Sparkles size={18} />
-          )}
+          {toast.message !== "Create a room in this facility before adding items." &&
+            (toast.type === "success" ? (
+              <Check size={18} />
+            ) : (
+              <Sparkles size={18} />
+            ))}
           <span className="text-sm font-medium">{toast.message}</span>
         </div>
       )}

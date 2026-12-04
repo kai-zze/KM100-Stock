@@ -3,10 +3,12 @@ import {
   Building,
   Check,
   ChevronDown,
+  ClipboardCheck,
   Edit,
   LayoutDashboard,
   Plus,
   Search,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -14,6 +16,7 @@ import {
   Room,
   Facility,
   DEFAULT_FACILITIES,
+  facilitySupportsBorrowing,
   normalizeFacilityId,
   UserRole,
 } from "../types/inventory";
@@ -23,6 +26,7 @@ interface Props {
   facilities?: Facility[];
   selectedRoomId: string;
   selectedFacilityId?: string;
+  assignedFacilityId?: string;
   onSelectFacility?: (facilityId: string) => void;
   onAddFacility?: () => void;
   onEditFacility?: (facility: Facility) => void;
@@ -34,6 +38,8 @@ interface Props {
   onEditRoom?: (room: Room) => void;
   onDeleteRoom?: (room: Room) => void;
   onClose: () => void;
+  pendingAuditsCount?: number;
+  pendingBorrowCount?: number;
   userRole?: UserRole;
 }
 
@@ -44,6 +50,7 @@ export const MobileNav: React.FC<Props> = React.memo(
     facilities = DEFAULT_FACILITIES,
     selectedRoomId,
     selectedFacilityId = "ALL",
+    assignedFacilityId = "fac-km100-stc",
     onSelectFacility,
     onAddFacility,
     onEditFacility,
@@ -55,11 +62,17 @@ export const MobileNav: React.FC<Props> = React.memo(
     onEditRoom,
     onDeleteRoom,
     onClose,
+    pendingAuditsCount = 0,
+    pendingBorrowCount = 0,
     userRole,
   }) => {
     const [isFacilityDropdownOpen, setIsFacilityDropdownOpen] = useState(false);
     const [facilitySearch, setFacilitySearch] = useState("");
     const facilityDropdownRef = useRef<HTMLDivElement>(null);
+    const canSwitchFacilities = userRole === "admin";
+    const effectiveFacilityId = canSwitchFacilities
+      ? selectedFacilityId
+      : assignedFacilityId;
 
     // Close facility dropdown first on Escape, or close mobile drawer
     React.useEffect(() => {
@@ -95,30 +108,40 @@ export const MobileNav: React.FC<Props> = React.memo(
     }, [isFacilityDropdownOpen]);
 
     const activeFacility = useMemo(() => {
-      if (selectedFacilityId === "ALL") return null;
-      return facilities.find((f) => f.id === selectedFacilityId);
-    }, [facilities, selectedFacilityId]);
+      if (effectiveFacilityId === "ALL") return null;
+      return facilities.find((f) => f.id === effectiveFacilityId);
+    }, [facilities, effectiveFacilityId]);
+
+    const supportsBorrowing = useMemo(
+      () => facilitySupportsBorrowing(effectiveFacilityId, facilities),
+      [effectiveFacilityId, facilities],
+    );
 
     const filteredFacilities = useMemo(() => {
-      if (!Array.isArray(facilities)) return DEFAULT_FACILITIES;
+      const allFacilities = Array.isArray(facilities)
+        ? facilities
+        : DEFAULT_FACILITIES;
+      const availableFacilities = canSwitchFacilities
+        ? allFacilities
+        : allFacilities.filter((facility) => facility.id === effectiveFacilityId);
       const term = facilitySearch.trim().toLowerCase();
-      if (!term) return facilities;
-      return facilities.filter(
+      if (!term) return availableFacilities;
+      return availableFacilities.filter(
         (f) =>
           f &&
           ((f.name && f.name.toLowerCase().includes(term)) ||
             (f.code && f.code.toLowerCase().includes(term)) ||
             (f.fullName && f.fullName.toLowerCase().includes(term))),
       );
-    }, [facilities, facilitySearch]);
+    }, [facilities, facilitySearch, canSwitchFacilities, effectiveFacilityId]);
 
     const facilityFilteredRooms = useMemo(() => {
-      if (selectedFacilityId === "ALL") return rooms;
+      if (effectiveFacilityId === "ALL") return rooms;
       return rooms.filter(
         (r) =>
-          normalizeFacilityId(r.facility, facilities) === selectedFacilityId,
+          normalizeFacilityId(r.facility, facilities) === effectiveFacilityId,
       );
-    }, [rooms, selectedFacilityId, facilities]);
+    }, [rooms, effectiveFacilityId, facilities]);
 
     const renderRoomRow = (room: Room) => {
       const isSelected = selectedRoomId === room.id;
@@ -139,7 +162,7 @@ export const MobileNav: React.FC<Props> = React.memo(
           key={room.id}
           className={`flex items-center justify-between rounded-lg px-2 py-1 text-xs transition-colors ${
             isSelected
-              ? "bg-amber-50/80 dark:bg-amber-950/40 font-semibold text-amber-900 dark:text-amber-200"
+              ? "bg-primary-50/80 dark:bg-primary-950/40 font-semibold text-primary-900 dark:text-primary-200"
               : "font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60"
           }`}
         >
@@ -157,7 +180,7 @@ export const MobileNav: React.FC<Props> = React.memo(
 
           <div className="flex items-center gap-1 shrink-0 pl-1">
             <span
-              className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500"
+              className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400"
               title={`${counts.totalQty.toLocaleString()} units`}
             >
               {counts.totalQty.toLocaleString()}
@@ -169,7 +192,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                   onClose();
                   onEditRoom(room);
                 }}
-                className="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                className="rounded p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                 title="Rename room"
                 aria-label={`Rename ${room.name}`}
               >
@@ -183,7 +206,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                   onClose();
                   onDeleteRoom(room);
                 }}
-                className="rounded p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                className="rounded p-1 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                 title="Delete room"
                 aria-label={`Delete ${room.name}`}
               >
@@ -212,7 +235,7 @@ export const MobileNav: React.FC<Props> = React.memo(
         >
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 p-4">
             <div className="flex items-center gap-2">
-              <span className="rounded-lg bg-amber-50 dark:bg-amber-950/60 p-1.5 text-amber-700 dark:text-amber-400 ring-1 ring-amber-100 dark:ring-amber-900/60">
+              <span className="rounded-lg bg-primary-50 dark:bg-primary-950/60 p-1.5 text-primary-700 dark:text-primary-400 ring-1 ring-primary-100 dark:ring-primary-900/60">
                 <Building size={16} />
               </span>
               <div>
@@ -244,8 +267,8 @@ export const MobileNav: React.FC<Props> = React.memo(
               ref={facilityDropdownRef}
             >
               <div className="flex items-center justify-between mb-1 px-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  Facility Scope
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {canSwitchFacilities ? "Facility Scope" : "Assigned Company"}
                 </span>
                 {userRole === "admin" && onAddFacility && (
                   <button
@@ -254,7 +277,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                       onAddFacility();
                       onClose();
                     }}
-                    className="flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 transition-colors cursor-pointer"
+                    className="flex items-center gap-1 text-[10px] font-semibold text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 transition-colors cursor-pointer"
                   >
                     <Plus size={11} /> Facility
                   </button>
@@ -264,17 +287,22 @@ export const MobileNav: React.FC<Props> = React.memo(
               {/* Trigger Button */}
               <button
                 type="button"
-                onClick={() => setIsFacilityDropdownOpen((prev) => !prev)}
-                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition-all shadow-sm group cursor-pointer ${
+                disabled={!canSwitchFacilities}
+                onClick={() => {
+                  if (canSwitchFacilities) {
+                    setIsFacilityDropdownOpen((prev) => !prev);
+                  }
+                }}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition-all shadow-sm group ${canSwitchFacilities ? "cursor-pointer" : "cursor-default"} ${
                   isFacilityDropdownOpen
-                    ? "border-amber-500/80 ring-2 ring-amber-500/20 bg-amber-50/40 dark:bg-amber-950/20"
-                    : "border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "border-primary-500/80 ring-2 ring-primary-500/20 bg-primary-50/40 dark:bg-primary-950/20"
+                    : `border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 ${canSwitchFacilities ? "hover:bg-slate-100 dark:hover:bg-slate-800" : ""}`
                 }`}
-                aria-expanded={isFacilityDropdownOpen}
-                aria-haspopup="listbox"
+                aria-expanded={canSwitchFacilities ? isFacilityDropdownOpen : undefined}
+                aria-haspopup={canSwitchFacilities ? "listbox" : undefined}
               >
                 <div className="min-w-0 flex-1">
-                  {selectedFacilityId === "ALL" ? (
+                  {effectiveFacilityId === "ALL" ? (
                     <div>
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate leading-tight">
                         All Facilities
@@ -295,39 +323,41 @@ export const MobileNav: React.FC<Props> = React.memo(
                     </div>
                   )}
                 </div>
-                <ChevronDown
-                  size={14}
-                  className={`text-slate-400 transition-transform shrink-0 ${
-                    isFacilityDropdownOpen
-                      ? "rotate-180 text-amber-700 dark:text-amber-400"
-                      : ""
-                  }`}
-                />
+                {canSwitchFacilities && (
+                  <ChevronDown
+                    size={14}
+                    className={`text-slate-500 dark:text-slate-400 transition-transform shrink-0 ${
+                      isFacilityDropdownOpen
+                        ? "rotate-180 text-primary-700 dark:text-primary-400"
+                        : ""
+                    }`}
+                  />
+                )}
               </button>
 
               {/* Popover Menu on Mobile */}
-              {isFacilityDropdownOpen && (
+              {canSwitchFacilities && isFacilityDropdownOpen && (
                 <div className="absolute left-2 right-2 top-full mt-1 z-40 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-slide-down flex flex-col max-h-72">
-                  {facilities.length >= 4 && (
+                  {canSwitchFacilities && facilities.length >= 4 && (
                     <div className="p-2 border-b border-slate-100 dark:border-slate-800">
                       <div className="relative flex items-center">
                         <Search
                           size={13}
-                          className="absolute left-2.5 text-slate-400 pointer-events-none"
+                          className="absolute left-2.5 text-slate-500 dark:text-slate-400 pointer-events-none"
                         />
                         <input
                           type="text"
                           placeholder="Search facilities..."
                           value={facilitySearch}
                           onChange={(e) => setFacilitySearch(e.target.value)}
-                          className="w-full pl-7 pr-7 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+                          className="w-full pl-7 pr-7 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-primary-500/50"
                           autoFocus
                         />
                         {facilitySearch && (
                           <button
                             type="button"
                             onClick={() => setFacilitySearch("")}
-                            className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+                            className="absolute right-2 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
                           >
                             <X size={12} />
                           </button>
@@ -338,7 +368,7 @@ export const MobileNav: React.FC<Props> = React.memo(
 
                   <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 max-h-48">
                     {/* All Facilities Option */}
-                    <button
+                    {canSwitchFacilities && <button
                       type="button"
                       onClick={() => {
                         onSelectFacility("ALL");
@@ -347,33 +377,33 @@ export const MobileNav: React.FC<Props> = React.memo(
                       }}
                       className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
                         selectedFacilityId === "ALL"
-                          ? "bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 font-bold"
+                          ? "bg-primary-50/80 dark:bg-primary-950/40 text-primary-900 dark:text-primary-200 font-bold"
                           : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium"
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs">All Facilities</p>
-                        <p className="text-[10px] text-slate-400 dark:text-slate-500 font-normal">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
                           Enterprise Master Scope
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 pl-1">
-                        <span className="text-[10px] tabular-nums text-slate-400 dark:text-slate-500">
+                        <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
                           {rooms.length} rooms
                         </span>
                         {selectedFacilityId === "ALL" && (
                           <Check
                             size={14}
-                            className="text-amber-700 dark:text-amber-400"
+                            className="text-primary-700 dark:text-primary-400"
                           />
                         )}
                       </div>
-                    </button>
+                    </button>}
 
-                    <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                    {canSwitchFacilities && <div className="my-1 border-t border-slate-100 dark:border-slate-800" />}
 
                     {filteredFacilities.map((fac) => {
-                      const isSelected = selectedFacilityId === fac.id;
+                      const isSelected = effectiveFacilityId === fac.id;
                       const facRoomCount = rooms.filter(
                         (r) =>
                           normalizeFacilityId(r.facility, facilities) ===
@@ -385,7 +415,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                           key={fac.id}
                           className={`group flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors ${
                             isSelected
-                              ? "bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 font-bold"
+                              ? "bg-primary-50/80 dark:bg-primary-950/40 text-primary-900 dark:text-primary-200 font-bold"
                               : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium"
                           }`}
                         >
@@ -404,13 +434,13 @@ export const MobileNav: React.FC<Props> = React.memo(
                           </button>
 
                           <div className="flex items-center gap-1 shrink-0 pl-1">
-                            <span className="text-[10px] tabular-nums text-slate-400 dark:text-slate-500">
+                            <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
                               {facRoomCount}
                             </span>
                             {isSelected && (
                               <Check
                                 size={14}
-                                className="text-amber-700 dark:text-amber-400 shrink-0 ml-0.5"
+                                className="text-primary-700 dark:text-primary-400 shrink-0 ml-0.5"
                               />
                             )}
                           </div>
@@ -429,7 +459,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                           onClose();
                           onAddFacility();
                         }}
-                        className="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-xl text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-xl text-xs font-semibold text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/40 transition-colors cursor-pointer"
                       >
                         <Plus size={13} /> Add New Facility
                       </button>
@@ -448,7 +478,7 @@ export const MobileNav: React.FC<Props> = React.memo(
               }}
               className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                 selectedRoomId === "ALL"
-                  ? "bg-amber-700 text-white shadow-sm"
+                  ? "bg-primary-700 text-white shadow-sm"
                   : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
@@ -458,17 +488,65 @@ export const MobileNav: React.FC<Props> = React.memo(
                   ? "All rooms"
                   : `All ${facilities.find((f) => f.id === selectedFacilityId)?.name || selectedFacilityId} rooms`}
               </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] tabular-nums shrink-0 ${
-                  selectedRoomId === "ALL"
-                    ? "bg-amber-800 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                }`}
-                title={`${totalItemsCount.toLocaleString()} items`}
-              >
-                {totalItemsCount.toLocaleString()}
-              </span>
             </button>
+
+            <button
+              onClick={() => {
+                onSelectRoom("AUDITS");
+                onClose();
+              }}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                selectedRoomId === "AUDITS"
+                  ? "bg-primary-700 text-white shadow-sm"
+                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ClipboardCheck size={15} />
+                Pre & Post Audits
+              </span>
+              {pendingAuditsCount > 0 && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                    selectedRoomId === "AUDITS"
+                      ? "bg-white/20 text-white"
+                      : "bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-300"
+                  }`}
+                >
+                  {pendingAuditsCount}
+                </span>
+              )}
+            </button>
+
+            {supportsBorrowing && (
+              <button
+                onClick={() => {
+                  onSelectRoom("BORROWING");
+                  onClose();
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                  selectedRoomId === "BORROWING"
+                    ? "bg-primary-700 text-white shadow-sm"
+                    : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Ticket size={15} />
+                  Borrow Tickets
+                </span>
+                {pendingBorrowCount > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                      selectedRoomId === "BORROWING"
+                        ? "bg-white/20 text-white"
+                        : "bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-300"
+                    }`}
+                  >
+                    {pendingBorrowCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Grouped or Flat Rooms List */}
             {selectedFacilityId === "ALL" ? (
@@ -481,7 +559,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                   if (roomsInFac.length === 0) return null;
                   return (
                     <div key={fac.id} className="pt-2">
-                      <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="truncate">{fac.name}</span>
                           {userRole === "admin" && onEditFacility && (
@@ -492,7 +570,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                                 onEditFacility(fac);
                                 onClose();
                               }}
-                              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 rounded cursor-pointer"
+                              className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 rounded cursor-pointer"
                               title={`Edit ${fac.name} facility`}
                             >
                               <Edit size={10} />
@@ -519,7 +597,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                   if (orphanedRooms.length === 0) return null;
                   return (
                     <div className="pt-2">
-                      <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <span className="truncate">Other Rooms</span>
                         <span className="font-normal lowercase shrink-0">
                           {orphanedRooms.length}{" "}
@@ -535,7 +613,7 @@ export const MobileNav: React.FC<Props> = React.memo(
               </>
             ) : (
               <div className="pt-2">
-                <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <div className="flex items-center justify-between px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="truncate">
                       {facilities.find((f) => f.id === selectedFacilityId)
@@ -555,7 +633,7 @@ export const MobileNav: React.FC<Props> = React.memo(
                             onClose();
                           }
                         }}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 rounded cursor-pointer"
+                        className="text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-0.5 rounded cursor-pointer"
                         title="Edit facility settings"
                       >
                         <Edit size={10} />
@@ -573,7 +651,7 @@ export const MobileNav: React.FC<Props> = React.memo(
           <div className="border-t border-slate-200 dark:border-slate-800 p-3">
             <button
               onClick={onAddRoom}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-amber-600/20 transition-all hover:bg-amber-800 active:scale-[0.98] cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-primary-600/20 transition-all hover:bg-primary-800 active:scale-[0.98] cursor-pointer"
             >
               <Plus size={14} /> Add new room
             </button>

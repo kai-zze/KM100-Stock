@@ -6,11 +6,12 @@ import React, {
   useMemo,
 } from "react";
 import { ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { UserRole } from "../types/inventory";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  userRole?: "admin" | "staff";
+  userRole?: UserRole;
   onToggleMobileNav?: (open: boolean) => void;
   isMobileNavOpen?: boolean;
 }

@@ -11,7 +11,7 @@ interface Props {
 }
 
 const DEFAULT_BADGE_CLASS =
-  "text-amber-800 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-800";
+  "text-primary-800 bg-primary-50 border-primary-200 dark:text-primary-300 dark:bg-primary-950/60 dark:border-primary-800";
 
 export const FacilityModal: React.FC<Props> = ({
   isOpen,
@@ -21,15 +21,13 @@ export const FacilityModal: React.FC<Props> = ({
   onDelete,
 }) => {
   const [name, setName] = useState(editingFacility ? editingFacility.name : "");
-  const [description, setDescription] = useState(
-    editingFacility ? editingFacility.description : "",
-  );
+  const [logo, setLogo] = useState(editingFacility?.logo || "");
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (isOpen) {
       setName(editingFacility ? editingFacility.name : "");
-      setDescription(editingFacility ? editingFacility.description : "");
+      setLogo(editingFacility?.logo || "");
       setError("");
     }
   }, [isOpen, editingFacility]);
@@ -80,9 +78,14 @@ export const FacilityModal: React.FC<Props> = ({
       shortName: name.trim().slice(0, 12),
       code: trimmedCode,
       fullName: name.trim(),
-      description: description.trim() || "Facility property custody register",
       badgeClass: editingFacility?.badgeClass || DEFAULT_BADGE_CLASS,
       isSystem: editingFacility?.isSystem || false,
+      // Preserve the facility's brand identity when editing
+      logo: logo.trim() || undefined,
+      accent: editingFacility?.accent,
+      accentStrong: editingFacility?.accentStrong,
+      accentSoft: editingFacility?.accentSoft,
+      accentInk: editingFacility?.accentInk,
     });
   };
 
@@ -97,7 +100,7 @@ export const FacilityModal: React.FC<Props> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 ring-1 ring-amber-100 dark:ring-amber-900/60">
+            <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 ring-1 ring-primary-100 dark:ring-primary-900/60">
               <Building size={20} />
             </div>
             <div>
@@ -115,7 +118,7 @@ export const FacilityModal: React.FC<Props> = ({
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -141,29 +144,53 @@ export const FacilityModal: React.FC<Props> = ({
             <input
               id="facility-name-input"
               type="text"
-              placeholder="Enter facility name"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 if (error) setError("");
               }}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-primary-500/40"
               required
               autoFocus
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Description / Facility Scope (Optional)
+            <label
+              htmlFor="facility-logo-input"
+              className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Company / Facility Logo (Optional)
             </label>
-            <textarea
-              rows={2}
-              placeholder="Enter facility description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/40 resize-none"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                id="facility-logo-input"
+                type="text"
+                placeholder="/logos/company.png or https://…"
+                value={logo}
+                onChange={(e) => setLogo(e.target.value)}
+                className="w-full min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+              />
+              {logo.trim() && (
+                <img
+                  src={logo.trim()}
+                  alt="Facility logo preview"
+                  className="h-9 w-9 shrink-0 rounded-lg object-contain bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.visibility =
+                      "hidden";
+                  }}
+                  onLoad={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.visibility =
+                      "visible";
+                  }}
+                />
+              )}
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              Shown in the header when this facility is selected. Falls back to
+              initials if unavailable.
+            </p>
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -189,7 +216,7 @@ export const FacilityModal: React.FC<Props> = ({
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary-700 hover:bg-primary-800 text-white font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
               >
                 {editingFacility ? "Save Changes" : "Create Facility"}
               </button>

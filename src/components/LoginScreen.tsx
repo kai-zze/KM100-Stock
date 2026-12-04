@@ -22,7 +22,13 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { AppUser, UserRole } from "../types/inventory";
+import {
+  AppUser,
+  DEFAULT_FACILITIES,
+  DEFAULT_FACILITY_ID,
+  Facility,
+  UserRole,
+} from "../types/inventory";
 import {
   loginWithCredentials,
   registerAccount,
@@ -31,9 +37,9 @@ import {
   logoutCurrentSession,
   hasLocalAdminAccount,
   checkAdminAccountExists,
-  isAuthorizedPasskey,
   isAuthorizedAdminPasskey,
   isAuthorizedStaffPasskey,
+  isAuthorizedInstructorPasskey,
 } from "../utils/auth";
 import { supabase } from "../utils/supabaseClient";
 
@@ -72,6 +78,27 @@ const FEATURES = [
   },
 ];
 
+const LOGIN_LOGO_ORDER = [
+  "fac-km100-stc",
+  "fac-knoah-mari",
+  "fac-red-goose",
+  "fac-petc",
+];
+
+const LOGIN_LOGOS: Facility[] = LOGIN_LOGO_ORDER.map((id) =>
+  DEFAULT_FACILITIES.find((facility) => facility.id === id),
+).filter((facility): facility is Facility => Boolean(facility));
+
+const SIGNUP_COMPANIES = [
+  { id: "fac-km100-stc", label: "KM100 Skills and Training Center, Inc." },
+  { id: "fac-petc", label: "KM100 Private Emission Training Center" },
+  { id: "fac-red-goose", label: "Red Goose" },
+  { id: "fac-knoah-mari", label: "Knoah Mari" },
+];
+
+const isEmblemLogo = (facilityId: string) =>
+  facilityId === "fac-km100-stc" || facilityId === "fac-petc";
+
 export const LoginScreen: React.FC<Props> = ({
   onLoginSuccess,
   initialMode,
@@ -99,7 +126,14 @@ export const LoginScreen: React.FC<Props> = ({
   const [adminExists, setAdminExists] = useState<boolean>(() =>
     hasLocalAdminAccount(),
   );
-  // If admin already exists, registration defaults to and is locked to "staff"
+  // Selected Sign-In Portal indicator ("admin" | "instructor" | "staff")
+  const [signInPortal, setSignInPortal] = useState<
+    "admin" | "instructor" | "staff"
+  >("staff");
+  const [facilityId, setFacilityId] = useState(DEFAULT_FACILITY_ID);
+  const isKm100Company = facilityId === DEFAULT_FACILITY_ID;
+
+  // The initial KM100 registration remains the one-time Property Custodian setup.
   const [role, setRole] = useState<UserRole>(() =>
     hasLocalAdminAccount() ? "staff" : "admin",
   );
@@ -110,18 +144,20 @@ export const LoginScreen: React.FC<Props> = ({
   const syncAdminStatus = useCallback(async () => {
     try {
       const exists = await checkAdminAccountExists();
-      setAdminExists((prevExists) => {
-        if (exists) {
-          setRole("staff");
-        } else if (prevExists && !exists) {
-          setRole("admin");
-        }
-        return exists;
-      });
+      setAdminExists(exists);
+      if (!isKm100Company) {
+        setRole("staff");
+      } else if (exists) {
+        setRole((currentRole) =>
+          currentRole === "admin" ? "staff" : currentRole,
+        );
+      } else if (adminExists) {
+        setRole("admin");
+      }
     } catch {
       // Best-effort network sync
     }
-  }, []);
+  }, [adminExists, isKm100Company]);
 
   // 1. Initial check & check on auth mode change
   useEffect(() => {
@@ -306,7 +342,7 @@ export const LoginScreen: React.FC<Props> = ({
       return {
         label: "",
         color: "bg-slate-200 dark:bg-slate-700",
-        text: "text-slate-400",
+        text: "text-slate-500 dark:text-slate-400",
       };
     if (metRequirements <= 1)
       return {
@@ -317,19 +353,19 @@ export const LoginScreen: React.FC<Props> = ({
     if (metRequirements === 2)
       return {
         label: "Fair",
-        color: "bg-amber-500",
-        text: "text-amber-600 dark:text-amber-400",
+        color: "bg-primary-500",
+        text: "text-primary-600 dark:text-primary-400",
       };
     if (metRequirements === 3)
       return {
         label: "Good",
-        color: "bg-amber-600",
-        text: "text-amber-700 dark:text-amber-400",
+        color: "bg-primary-600",
+        text: "text-primary-700 dark:text-primary-400",
       };
     return {
       label: "Strong",
       color: "bg-emerald-600",
-      text: "text-emerald-600 dark:text-emerald-400",
+      text: "text-emerald-700 dark:text-emerald-400",
     };
   };
 
@@ -510,6 +546,27 @@ export const LoginScreen: React.FC<Props> = ({
       setErrorMessage("Passwords do not match. Please re-enter them.");
       return;
     }
+    if (role === "student") {
+      setErrorMessage(
+        "Student accounts are not permitted. Please register as Staff or Training Instructor.",
+      );
+      setRole("staff");
+      return;
+    }
+    if (!facilityId) {
+      setErrorMessage("Please select the company you work for.");
+      return;
+    }
+    if (!isKm100Company && role !== "staff") {
+      setErrorMessage("Only Staff accounts can be registered for this company.");
+      setRole("staff");
+      return;
+    }
+    if (role === "instructor" && !isKm100Company) {
+      setErrorMessage("Training Instructor accounts are only available for KM100.");
+      setRole("staff");
+      return;
+    }
     if (adminExists && role === "admin") {
       setErrorMessage(
         "A Property Custodian account has already been created. You can only create an account as Staff.",
@@ -518,14 +575,22 @@ export const LoginScreen: React.FC<Props> = ({
       return;
     }
     if (!passkey.trim()) {
-      setErrorMessage(
-        "Please enter the official Institutional Authorization Passkey.",
-      );
+      setErrorMessage("Please enter the authorization passkey for your role.");
       return;
     }
-    if (!isAuthorizedPasskey(passkey.trim())) {
+    const isValidRolePasskey =
+      role === "admin"
+        ? isAuthorizedAdminPasskey(passkey.trim())
+        : role === "instructor"
+          ? isAuthorizedInstructorPasskey(passkey.trim())
+          : isAuthorizedStaffPasskey(passkey.trim());
+    if (!isValidRolePasskey) {
       setErrorMessage(
-        "Invalid Institutional Passkey. Registration requires the authorized KM100 passkey.",
+        role === "admin"
+          ? "Invalid Custodian passkey. Please enter the authorized Custodian passkey."
+          : role === "instructor"
+            ? "Invalid Training Instructor passkey. Please enter the passkey issued by the Property Custodian."
+            : "Invalid Staff passkey. Please enter the passkey issued by the Property Custodian.",
       );
       return;
     }
@@ -547,6 +612,7 @@ export const LoginScreen: React.FC<Props> = ({
         email,
         password,
         role,
+        facilityId,
         passkey: passkey.trim(),
       });
 
@@ -576,54 +642,42 @@ export const LoginScreen: React.FC<Props> = ({
   };
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center bg-white dark:bg-slate-950 p-3 sm:p-6 text-slate-900 dark:text-slate-100 selection:bg-amber-500/20 selection:text-amber-800 dark:selection:text-amber-200">
-      {/* Architectural Background Dot-Grid */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(#94a3b8_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] opacity-30 [background-size:24px_24px]"
-      />
-
+    <div className="auth-palette relative flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 p-3 sm:p-6 text-slate-900 dark:text-slate-100 selection:bg-primary-500/20 selection:text-primary-800 dark:selection:text-primary-200">
       {/* Main Authentication Card */}
-      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 ring-1 ring-slate-900/5 dark:ring-white/5 lg:grid lg:grid-cols-[1.05fr_1fr]">
+      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-lg sm:rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 ring-1 ring-slate-900/5 dark:ring-white/5 lg:grid lg:grid-cols-[1.05fr_1fr]">
         {/* Left Institutional Brand Panel (Visible on Desktop/Tablet Landscape) */}
-        <aside className="relative hidden flex-col justify-center overflow-hidden border-r border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 p-8 lg:p-10 text-slate-900 dark:text-slate-100 lg:flex">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(#94a3b8_1px,transparent_1px)] dark:bg-[radial-gradient(#475569_1px,transparent_1px)] opacity-[0.14] [background-size:18px_18px]"
-          />
+        <aside className="relative hidden flex-col justify-center overflow-hidden border-r border-orange-100 dark:border-slate-800 bg-orange-50/70 dark:bg-slate-900/70 p-8 lg:p-10 text-slate-900 dark:text-slate-100 lg:flex">
           <div className="relative">
             {/* Institution Header */}
             <div className="flex items-center gap-3">
-              <picture className="shrink-0 flex items-center">
-                <source srcSet="/logo-sm.webp" type="image/webp" />
-                <img
-                  src="/logo-sm.png"
-                  alt="KM100 Logo"
-                  width={44}
-                  height={44}
-                  className="h-11 w-11 shrink-0 object-contain select-none"
-                />
-              </picture>
               <div className="min-w-0">
-                <h2 className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-                  <span className="text-amber-700 dark:text-amber-500">KM</span>
-                  100 Skills &amp; Training Center, Inc.
-                </h2>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                  Staff &amp; Custodian Portal
-                </p>
+                <h2 className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">Shared Inventory Workspace</h2>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">For all four companies</p>
+                <div className="mt-4 flex items-center gap-2.5">
+                  {LOGIN_LOGOS.map((facility) => (
+                    <img
+                      key={facility.id}
+                      src={facility.logo}
+                      alt={facility.shortName}
+                      title={facility.fullName}
+                      className={
+                        isEmblemLogo(facility.id)
+                          ? "h-12 w-12 shrink-0 object-contain"
+                          : "h-7 w-auto shrink-0 object-contain"
+                      }
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
             {/* Institutional Hero Copy */}
             <div className="mt-8 max-w-sm">
               <h1 className="text-2xl sm:text-[28px] font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.2] text-balance">
-                Complete equipment custody across all workshops &amp; labs
+                One inventory system across four companies
               </h1>
               <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Room-by-room property tracking, real-time equipment condition
-                auditing, and official physical custody reporting for KM100
-                facilities.
+                Room-by-room property tracking, real-time condition audits, and official custody reports across all four companies.
               </p>
             </div>
 
@@ -636,7 +690,7 @@ export const LoginScreen: React.FC<Props> = ({
                     key={feature.title}
                     className="flex items-start gap-3 group"
                   >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 shadow-sm group-hover:scale-105 transition-transform">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 border border-primary-500/20 text-primary-800 dark:text-primary-300 shadow-sm group-hover:scale-105 transition-transform">
                       <Icon size={15} />
                     </span>
                     <span className="min-w-0">
@@ -658,24 +712,24 @@ export const LoginScreen: React.FC<Props> = ({
         <section className="p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
           {/* Mobile-only Branding Header */}
           <div className="mb-4 flex items-center gap-3 lg:hidden">
-            <picture className="shrink-0 flex items-center">
-              <source srcSet="/logo-sm.webp" type="image/webp" />
-              <img
-                src="/logo-sm.png"
-                alt="KM100 Logo"
-                width={40}
-                height={40}
-                className="h-10 w-10 object-contain select-none shrink-0"
-              />
-            </picture>
             <div className="min-w-0">
-              <p className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
-                <span className="text-amber-700 dark:text-amber-500">KM</span>
-                100 Skills &amp; Training Center
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                Staff &amp; Custodian Portal
-              </p>
+              <p className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white truncate">Shared Inventory Workspace</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">For all four companies</p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {LOGIN_LOGOS.map((facility) => (
+                  <img
+                    key={facility.id}
+                    src={facility.logo}
+                    alt={facility.shortName}
+                    title={facility.fullName}
+                    className={
+                      isEmblemLogo(facility.id)
+                        ? "h-9 w-9 shrink-0 object-contain"
+                        : "h-5 w-auto shrink-0 object-contain"
+                    }
+                  />
+                ))}
+              </div>
             </div>
           </div>
 
@@ -698,7 +752,7 @@ export const LoginScreen: React.FC<Props> = ({
                 {mode === "signup" &&
                   (adminExists
                     ? "A Property Custodian account has already been created. Register your authorized Staff account."
-                    : "No registered account detected. Register as the Property Custodian to establish your facility register.")}
+                    : "No registered account detected. Register as the Property Custodian to establish your company inventory access.")}
                 {mode === "forgot" &&
                   "Enter your registered employee email to receive a secure Supabase recovery link."}
                 {mode === "reset" &&
@@ -711,7 +765,7 @@ export const LoginScreen: React.FC<Props> = ({
               <div
                 role="tablist"
                 aria-label="Authentication mode"
-                className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/80 p-1"
+                className="mb-6 grid grid-cols-2 gap-1 rounded-md border border-slate-200/90 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/80 p-1"
               >
                 <button
                   type="button"
@@ -722,15 +776,15 @@ export const LoginScreen: React.FC<Props> = ({
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                     mode === "signin"
                       ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   <KeyRound
                     size={13}
                     className={
                       mode === "signin"
-                        ? "text-amber-700 dark:text-amber-400"
-                        : "text-slate-400"
+                        ? "text-primary-700 dark:text-primary-400"
+                        : "text-slate-500 dark:text-slate-400"
                     }
                   />
                   <span>Sign in</span>
@@ -744,15 +798,15 @@ export const LoginScreen: React.FC<Props> = ({
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
                     mode === "signup"
                       ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   <UserPlus
                     size={13}
                     className={
                       mode === "signup"
-                        ? "text-amber-700 dark:text-amber-400"
-                        : "text-slate-400"
+                        ? "text-primary-700 dark:text-primary-400"
+                        : "text-slate-500 dark:text-slate-400"
                     }
                   />
                   <span>Create account</span>
@@ -763,12 +817,12 @@ export const LoginScreen: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => switchMode("signin")}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-amber-700 dark:hover:text-amber-400 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-primary-700 dark:hover:text-primary-400 transition-colors cursor-pointer"
                 >
                   <ArrowLeft size={14} />
                   <span>Back to Sign In</span>
                 </button>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-900/40">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/40 px-2 py-0.5 rounded-md border border-primary-200/60 dark:border-primary-900/40">
                   {mode === "forgot" ? "Account Recovery" : "New Credentials"}
                 </span>
               </div>
@@ -778,7 +832,7 @@ export const LoginScreen: React.FC<Props> = ({
             {errorMessage && (
               <div
                 role="alert"
-                className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300 animate-slide-down"
+                className="mb-4 flex items-start gap-2.5 rounded-md border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300 animate-slide-down"
               >
                 <AlertTriangle
                   size={15}
@@ -792,11 +846,11 @@ export const LoginScreen: React.FC<Props> = ({
             {successMessage && (
               <div
                 role="status"
-                className="mb-4 flex items-start gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/90 p-3 text-xs text-slate-800 dark:text-slate-200 shadow-sm animate-slide-down"
+                className="mb-4 flex items-start gap-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/90 p-3 text-xs text-slate-800 dark:text-slate-200 shadow-sm animate-slide-down"
               >
                 <CheckCircle2
                   size={15}
-                  className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400"
+                  className="mt-0.5 shrink-0 text-primary-700 dark:text-primary-400"
                 />
                 <span className="leading-relaxed font-medium">
                   {successMessage}
@@ -813,14 +867,45 @@ export const LoginScreen: React.FC<Props> = ({
                   noValidate
                   autoComplete="off"
                 >
+                  {/* Separate Role Portal Selector */}
+                  <div>
+                    <span className={labelBase}>Select Portal</span>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-1">
+                      {(
+                        [
+                          { id: "admin", label: "Property Custodian" },
+                          { id: "instructor", label: "Training Instructor" },
+                          { id: "staff", label: "Staff" },
+                        ] as const
+                      ).map((portal) => (
+                        <button
+                          key={portal.id}
+                          type="button"
+                          onClick={() => setSignInPortal(portal.id)}
+                          className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            signInPortal === portal.id
+                              ? "bg-primary-700 text-white shadow-sm"
+                              : "text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          {portal.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div>
                     <label htmlFor="signin-email" className={labelBase}>
-                      Employee Email
+                      {signInPortal === "admin"
+                        ? "Custodian Email"
+                        : signInPortal === "instructor"
+                          ? "Instructor Email"
+                          : "Staff Email"}
                     </label>
                     <div className="relative">
                       <Mail
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signin-email"
@@ -846,7 +931,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signin-password"
@@ -867,7 +952,7 @@ export const LoginScreen: React.FC<Props> = ({
                           showPassword ? "Hide password" : "Show password"
                         }
                         aria-pressed={showPassword}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 cursor-pointer"
+                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
                       >
                         {showPassword ? (
                           <Eye size={16} />
@@ -884,14 +969,14 @@ export const LoginScreen: React.FC<Props> = ({
                           type="checkbox"
                           checked={rememberMe}
                           onChange={(e) => setRememberMe(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-amber-700 focus:ring-amber-500/25 dark:bg-slate-800 cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-primary-700 focus:ring-primary-500/25 dark:bg-slate-800 cursor-pointer"
                         />
                         <span className="font-medium">Remember me</span>
                       </label>
                       <button
                         type="button"
                         onClick={handleForgotPassword}
-                        className="font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 cursor-pointer"
+                        className="font-semibold text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer"
                       >
                         Forgot password?
                       </button>
@@ -936,7 +1021,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <User
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signup-name"
@@ -958,7 +1043,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Mail
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signup-email"
@@ -973,50 +1058,106 @@ export const LoginScreen: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  {/* Institutional Role Selection / Locked Staff Indicator */}
+                  <div>
+                    <label htmlFor="signup-company" className={labelBase}>
+                      Company
+                    </label>
+                    <select
+                      id="signup-company"
+                      name="company"
+                      required
+                      value={facilityId}
+                      onChange={(event) => {
+                        const nextFacilityId = event.target.value;
+                        setFacilityId(nextFacilityId);
+                        setRole((currentRole) => {
+                          if (nextFacilityId !== DEFAULT_FACILITY_ID) {
+                            return "staff";
+                          }
+                          if (!adminExists) return "admin";
+                          return currentRole === "instructor" || currentRole === "staff"
+                            ? currentRole
+                            : "staff";
+                        });
+                      }}
+                      className={inputBase}
+                    >
+                      {SIGNUP_COMPANIES.map((company) => (
+                        <option key={company.id} value={company.id}>
+                          {company.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Company-specific institutional role selection */}
                   <div>
                     <label className={labelBase}>Institutional Role</label>
-                    {adminExists ? (
-                      /* When Property Custodian is already registered, users CANNOT choose admin; locked to Staff */
-                      <div className="flex items-center justify-between rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800 p-3 text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-300">
-                            <Shield size={15} />
-                          </span>
-                          <div className="text-left">
-                            <p className="font-semibold text-slate-900 dark:text-white leading-tight">
-                              Staff
-                            </p>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              Custodian exists. New registration is set to
-                              Staff.
-                            </p>
-                          </div>
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md shrink-0">
-                          Staff Only
+                    {!isKm100Company ? (
+                      <div className="flex items-center justify-between rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-xs">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          Staff
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          Only Staff accounts are available for this company.
                         </span>
                       </div>
                     ) : (
-                      /* Initial setup: No registered account detected. Allow Property Custodian to register */
-                      <div className="flex items-center justify-between rounded-xl border border-amber-300/80 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/30 p-3 text-xs">
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-800 dark:text-amber-300">
-                            <ShieldCheck size={16} />
-                          </span>
-                          <div className="text-left">
-                            <p className="font-semibold text-slate-900 dark:text-white leading-tight">
-                              Property Custodian (Admin)
-                            </p>
-                            <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
-                              No registered account detected. Establishing
-                              primary custodian.
-                            </p>
-                          </div>
+                      <div className="space-y-2">
+                        <div className={`grid ${adminExists ? "grid-cols-2" : "grid-cols-3"} gap-1.5`}>
+                          {(
+                            [
+                              {
+                                id: "staff",
+                                label: "Staff",
+                                desc: "Audits & inventory",
+                              },
+                              {
+                                id: "instructor",
+                                label: "Training Instructor",
+                                desc: "Approve borrows",
+                              },
+                              ...(!adminExists
+                                ? [
+                                    {
+                                      id: "admin" as const,
+                                      label: "Property Custodian",
+                                      desc: "Initial setup",
+                                    },
+                                  ]
+                                : []),
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setRole(opt.id)}
+                              className={`rounded-md border p-2.5 text-left transition-colors cursor-pointer ${
+                                role === opt.id
+                                  ? "border-primary-600 bg-primary-50/70 dark:bg-primary-950/40"
+                                  : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-slate-300"
+                              }`}
+                            >
+                              <p
+                                className={`text-xs font-bold leading-tight ${
+                                  role === opt.id
+                                    ? "text-primary-800 dark:text-primary-300"
+                                    : "text-slate-800 dark:text-slate-200"
+                                }`}
+                              >
+                                {opt.label}
+                              </p>
+                              <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
+                                {opt.desc}
+                              </p>
+                            </button>
+                          ))}
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-md shrink-0">
-                          Primary Admin
-                        </span>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {adminExists
+                            ? "Select Staff or Training Instructor for KM100."
+                            : "Staff and Training Instructor accounts are available. The first account may also establish the KM100 Property Custodian."}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1030,22 +1171,32 @@ export const LoginScreen: React.FC<Props> = ({
                       >
                         <KeyRound
                           size={13}
-                          className="text-amber-700 dark:text-amber-400"
+                          className="text-primary-700 dark:text-primary-400"
                         />
-                        Institutional Authorization Passkey
+                        {role === "instructor"
+                          ? "Training Instructor Authorization Passkey"
+                          : role === "admin"
+                            ? "Custodian Authorization Passkey"
+                            : "Staff Authorization Passkey"}
                       </label>
                     </div>
                     <div className="relative">
                       <Key
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signup-passkey"
                         type={showPasskey ? "text" : "password"}
                         required
                         autoComplete="off"
-                        placeholder="Enter Institutional Authorization Passkey"
+                        placeholder={
+                          role === "instructor"
+                            ? "Enter Training Instructor passkey"
+                            : role === "admin"
+                              ? "Enter Custodian passkey"
+                              : "Enter Staff passkey"
+                        }
                         value={passkey}
                         onChange={(e) => setPasskey(e.target.value)}
                         className={`${inputWithAction} font-sans font-medium tracking-wide`}
@@ -1057,7 +1208,7 @@ export const LoginScreen: React.FC<Props> = ({
                           showPasskey ? "Hide passkey" : "Show passkey"
                         }
                         aria-pressed={showPasskey}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 cursor-pointer"
+                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
                       >
                         {showPasskey ? <Eye size={16} /> : <EyeOff size={16} />}
                       </button>
@@ -1083,7 +1234,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signup-password"
@@ -1102,7 +1253,7 @@ export const LoginScreen: React.FC<Props> = ({
                           showPassword ? "Hide password" : "Show password"
                         }
                         aria-pressed={showPassword}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 cursor-pointer"
+                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
                       >
                         {showPassword ? (
                           <Eye size={16} />
@@ -1135,8 +1286,8 @@ export const LoginScreen: React.FC<Props> = ({
                           className={`flex items-center gap-1.5 text-[11px] transition-colors ${
                             item.met
                               ? allRequirementsMet
-                                ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                                : "text-amber-800 dark:text-amber-300 font-semibold"
+                                ? "text-emerald-700 dark:text-emerald-400 font-semibold"
+                                : "text-primary-800 dark:text-primary-300 font-semibold"
                               : "text-slate-500 dark:text-slate-400"
                           }`}
                         >
@@ -1145,8 +1296,8 @@ export const LoginScreen: React.FC<Props> = ({
                               size={12}
                               className={`shrink-0 stroke-[3] ${
                                 allRequirementsMet
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : "text-amber-700 dark:text-amber-400"
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : "text-primary-700 dark:text-primary-400"
                               }`}
                             />
                           ) : (
@@ -1155,7 +1306,7 @@ export const LoginScreen: React.FC<Props> = ({
                           <span className="truncate">
                             {item.label}
                             {!item.required && (
-                              <span className="ml-1 text-[10px] font-normal text-slate-400 dark:text-slate-500">
+                              <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">
                                 (optional)
                               </span>
                             )}
@@ -1175,7 +1326,7 @@ export const LoginScreen: React.FC<Props> = ({
                       </label>
                       {confirmPassword.length > 0 &&
                         (password === confirmPassword ? (
-                          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 animate-slide-down">
+                          <span className="flex items-center gap-1 text-[11px] font-semibold text-primary-800 dark:text-primary-300 animate-slide-down">
                             <Check size={12} className="stroke-[3]" /> Passwords
                             match
                           </span>
@@ -1188,7 +1339,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="signup-confirm"
@@ -1209,7 +1360,7 @@ export const LoginScreen: React.FC<Props> = ({
                             : "Show password"
                         }
                         aria-pressed={showConfirmPassword}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 cursor-pointer"
+                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
                       >
                         {showConfirmPassword ? (
                           <Eye size={16} />
@@ -1222,9 +1373,9 @@ export const LoginScreen: React.FC<Props> = ({
 
                   {/* Institutional Personnel Declaration Card */}
                   <div
-                    className={`relative rounded-xl border p-3.5 transition-all duration-200 cursor-default ${
+                    className={`relative rounded-md border p-3.5 transition-all duration-200 cursor-default ${
                       acceptedTerms
-                        ? "border-amber-500/80 bg-amber-50/50 dark:border-amber-600/70 dark:bg-amber-950/20 shadow-xs"
+                        ? "border-primary-500/80 bg-primary-50/50 dark:border-primary-600/70 dark:bg-primary-950/20 shadow-xs"
                         : "border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40"
                     }`}
                   >
@@ -1241,18 +1392,18 @@ export const LoginScreen: React.FC<Props> = ({
                             setAcceptedTerms((prev) => !prev);
                           }
                         }}
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 ${
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
                           acceptedTerms
-                            ? "border-amber-700 bg-amber-700 dark:border-amber-600 dark:bg-amber-600 text-white shadow-xs"
+                            ? "border-primary-700 bg-primary-700 dark:border-primary-600 dark:bg-primary-600 text-white shadow-xs"
                             : hasReadPolicy
-                              ? "border-slate-400 dark:border-slate-500 bg-white dark:bg-slate-900 hover:border-amber-600 dark:hover:border-amber-400 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm"
-                              : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-amber-600 dark:hover:border-amber-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              ? "border-slate-400 dark:border-slate-500 bg-white dark:bg-slate-900 hover:border-primary-600 dark:hover:border-primary-400 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm"
+                              : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-primary-600 dark:hover:border-primary-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                         }`}
                         aria-label={
                           acceptedTerms
-                            ? "Acknowledged KM100 acceptable use policy"
+                            ? "Acknowledged company-wide acceptable use policy"
                             : hasReadPolicy
-                              ? "Acknowledge KM100 acceptable use policy"
+                              ? "Acknowledge company-wide acceptable use policy"
                               : "Open and read institutional acceptable use policy"
                         }
                         title={
@@ -1276,7 +1427,7 @@ export const LoginScreen: React.FC<Props> = ({
                             Personnel Declaration
                           </span>
                           {acceptedTerms && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary-300/80 dark:border-primary-700/60 bg-primary-50 dark:bg-primary-950/60 px-2 py-0.5 text-[10px] font-bold text-primary-800 dark:text-primary-300">
                               <Check size={10} strokeWidth={2.5} /> Acknowledged
                             </span>
                           )}
@@ -1285,14 +1436,14 @@ export const LoginScreen: React.FC<Props> = ({
                         <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                           {hasReadPolicy ? (
                             <>
-                              I confirm that I am authorized KM100 personnel and
+                              I confirm that I am authorized personnel of a participating company and
                               agree to the{" "}
                               <button
                                 type="button"
                                 onClick={() => {
                                   setShowPolicyModal(true);
                                 }}
-                                className="inline-flex items-center gap-0.5 font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 underline underline-offset-2 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-0.5 font-semibold text-primary-700 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 underline underline-offset-2 transition-colors cursor-pointer"
                               >
                                 <span>institutional acceptable use policy</span>
                                 <ExternalLink size={10} className="shrink-0" />
@@ -1307,7 +1458,7 @@ export const LoginScreen: React.FC<Props> = ({
                                 onClick={() => {
                                   setShowPolicyModal(true);
                                 }}
-                                className="inline-flex items-center gap-0.5 font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 underline underline-offset-2 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-0.5 font-semibold text-primary-700 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 underline underline-offset-2 transition-colors cursor-pointer"
                               >
                                 <span>institutional acceptable use policy</span>
                                 <ExternalLink size={10} className="shrink-0" />
@@ -1335,7 +1486,9 @@ export const LoginScreen: React.FC<Props> = ({
                         <UserPlus size={16} />
                         {role === "admin"
                           ? "Register Custodian Account"
-                          : "Register Staff Account"}
+                          : role === "instructor"
+                            ? "Register Training Instructor"
+                            : "Register Staff Account"}
                       </>
                     )}
                   </button>
@@ -1362,7 +1515,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Mail
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="forgot-email"
@@ -1406,7 +1559,7 @@ export const LoginScreen: React.FC<Props> = ({
                       className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     >
                       Remember your password?{" "}
-                      <span className="text-amber-700 dark:text-amber-400 underline">
+                      <span className="text-primary-700 dark:text-primary-400 underline">
                         Sign in
                       </span>
                     </button>
@@ -1418,10 +1571,10 @@ export const LoginScreen: React.FC<Props> = ({
             {/* Set New Password Mode Form (Triggered via Supabase Recovery Link) */}
             {mode === "reset" && (
               <div id="reset-panel" role="region" aria-label="Set new password">
-                <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <div className="mb-4 flex items-center gap-2 rounded-md border border-primary-200/80 dark:border-primary-800/60 bg-primary-50/60 dark:bg-primary-950/30 px-3.5 py-2.5 text-xs text-primary-900 dark:text-primary-200">
                   <ShieldCheck
                     size={16}
-                    className="text-amber-700 dark:text-amber-400 shrink-0"
+                    className="text-primary-700 dark:text-primary-400 shrink-0"
                   />
                   <p className="leading-snug">
                     <strong className="font-semibold">
@@ -1444,7 +1597,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="reset-password"
@@ -1463,7 +1616,7 @@ export const LoginScreen: React.FC<Props> = ({
                           showPassword ? "Hide password" : "Show password"
                         }
                         aria-pressed={showPassword}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 cursor-pointer"
+                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
                       >
                         {showPassword ? (
                           <Eye size={16} />
@@ -1496,8 +1649,8 @@ export const LoginScreen: React.FC<Props> = ({
                           className={`flex items-center gap-1.5 text-[11px] transition-colors ${
                             item.met
                               ? allRequirementsMet
-                                ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                                : "text-amber-800 dark:text-amber-300 font-semibold"
+                                ? "text-emerald-700 dark:text-emerald-400 font-semibold"
+                                : "text-primary-800 dark:text-primary-300 font-semibold"
                               : "text-slate-500 dark:text-slate-400"
                           }`}
                         >
@@ -1506,8 +1659,8 @@ export const LoginScreen: React.FC<Props> = ({
                               size={12}
                               className={`shrink-0 stroke-[3] ${
                                 allRequirementsMet
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : "text-amber-700 dark:text-amber-400"
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : "text-primary-700 dark:text-primary-400"
                               }`}
                             />
                           ) : (
@@ -1526,7 +1679,7 @@ export const LoginScreen: React.FC<Props> = ({
                       </label>
                       {confirmPassword.length > 0 &&
                         (password === confirmPassword ? (
-                          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 animate-slide-down">
+                          <span className="flex items-center gap-1 text-[11px] font-semibold text-primary-800 dark:text-primary-300 animate-slide-down">
                             <Check size={12} className="stroke-[3]" /> Passwords
                             match
                           </span>
@@ -1539,7 +1692,7 @@ export const LoginScreen: React.FC<Props> = ({
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
                       />
                       <input
                         id="reset-confirm"
@@ -1560,7 +1713,7 @@ export const LoginScreen: React.FC<Props> = ({
                             : "Show password"
                         }
                         aria-pressed={showConfirmPassword}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 cursor-pointer"
+                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
                       >
                         {showConfirmPassword ? (
                           <Eye size={16} />
@@ -1596,7 +1749,7 @@ export const LoginScreen: React.FC<Props> = ({
                       className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     >
                       Cancel and return to{" "}
-                      <span className="text-amber-700 dark:text-amber-400 underline">
+                      <span className="text-primary-700 dark:text-primary-400 underline">
                         Sign In
                       </span>
                     </button>
@@ -1622,12 +1775,12 @@ export const LoginScreen: React.FC<Props> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-modal flex flex-col max-h-[90vh]"
+            className="w-full max-w-lg rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-modal flex flex-col max-h-[90vh]"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50/70 dark:bg-slate-800/40">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-100 text-primary-800 dark:bg-primary-950/80 dark:text-primary-300 border border-primary-200/80 dark:border-primary-800/60">
                   <ShieldCheck size={18} />
                 </div>
                 <div>
@@ -1638,15 +1791,14 @@ export const LoginScreen: React.FC<Props> = ({
                     Institutional Acceptable Use Policy
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    KM100 Skills &amp; Training Center, Inc. &bull; Property
-                    Custody Division
+                    Shared Inventory System &bull; Property Custody
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPolicyModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 aria-label="Close dialog"
               >
                 <X size={18} />
@@ -1659,7 +1811,7 @@ export const LoginScreen: React.FC<Props> = ({
               onScroll={handlePolicyScroll}
               className="p-6 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300 max-h-[55vh]"
             >
-              <div className="rounded-xl border border-amber-200/60 dark:border-amber-800/40 bg-amber-50/50 dark:bg-amber-950/20 p-3 text-[11px] text-amber-900 dark:text-amber-200">
+              <div className="rounded-md border border-primary-200/60 dark:border-primary-800/40 bg-primary-50/50 dark:bg-primary-950/20 p-3 text-[11px] text-primary-900 dark:text-primary-200">
                 <span className="font-semibold">Notice to All Staff:</span>{" "}
                 Access to this system is restricted to certified property
                 custodians, authorized staff members, and administration
@@ -1722,7 +1874,7 @@ export const LoginScreen: React.FC<Props> = ({
               {/* Reading Progress Notice */}
               {!hasScrolledToBottom && (
                 <div className="pt-2 text-center">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary-700 dark:text-primary-400">
                     <span>Scroll to bottom to read all conditions</span>
                     <ChevronDown
                       size={12}
@@ -1743,10 +1895,10 @@ export const LoginScreen: React.FC<Props> = ({
                   setAcceptedTerms(true);
                   setShowPolicyModal(false);
                 }}
-                className={`flex items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-all shadow-xs ${
+                className={`flex items-center justify-center rounded-md px-4 py-2 text-xs font-semibold transition-all shadow-xs ${
                   hasScrolledToBottom
-                    ? "bg-amber-700 hover:bg-amber-800 text-white cursor-pointer active:scale-[0.98]"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
+                    ? "bg-primary-700 hover:bg-primary-800 text-white cursor-pointer active:scale-[0.98]"
+                    : "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-60"
                 }`}
                 title={
                   hasScrolledToBottom
@@ -1764,9 +1916,9 @@ export const LoginScreen: React.FC<Props> = ({
   );
 };
 
-// ── Organized Auth Styles (Placed Below Component for Easy Debugging)
+// Ã¢â€â‚¬Ã¢â€â‚¬ Organized Auth Styles (Placed Below Component for Easy Debugging)
 const inputBase =
-  "w-full rounded-xl border border-slate-300/80 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all focus:border-amber-600 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-amber-500/15 shadow-sm disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-md border border-slate-300/80 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 transition-all focus:border-primary-600 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-primary-500/15 shadow-sm disabled:cursor-not-allowed disabled:opacity-60";
 
 const inputWithIcon = `${inputBase} pl-10`;
 
@@ -1776,4 +1928,4 @@ const labelBase =
   "mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300";
 
 const primaryButton =
-  "flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 hover:bg-amber-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-500/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer";
+  "flex w-full items-center justify-center gap-2 rounded-md bg-primary-700 hover:bg-primary-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer";

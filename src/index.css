@@ -3,6 +3,35 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Dynamic brand accent â€” swapped at runtime from the selected facility/org */
+    --primary-50: 253 240 227;
+    --primary-100: 252 224 198;
+    --primary-200: 250 198 153;
+    --primary-300: 248 172 106;
+    --primary-400: 246 150 67;
+    --primary-500: 245 130 32;
+    --primary-600: 221 117 29;
+    --primary-700: 180 83 9;
+    --primary-800: 155 71 8;
+    --primary-900: 130 60 6;
+    --primary-950: 94 43 5;
+  }
+
+  .auth-palette {
+    --primary-50: 253 240 227;
+    --primary-100: 252 224 198;
+    --primary-200: 250 198 153;
+    --primary-300: 248 172 106;
+    --primary-400: 246 150 67;
+    --primary-500: 245 130 32;
+    --primary-600: 221 117 29;
+    --primary-700: 180 83 9;
+    --primary-800: 155 71 8;
+    --primary-900: 130 60 6;
+    --primary-950: 94 43 5;
+  }
+
   html {
     scroll-behavior: smooth;
     font-size: 15px;
@@ -224,290 +253,6 @@
   }
 }
 
-/*
-From Uiverse.io by andrew-manzyk - https://uiverse.io/andrew-manzyk/unlucky-mouse-21
-MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
-*/
-.uiverse-scrolling-loader {
-  --loader-font-size: var(--main-size, clamp(1.4rem, 4.2vw, 2.75rem));
-  --text-color: #0f172a;
-  --shine-color: rgba(15, 23, 42, 0.08);
-  --shadow-color: #94a3b8;
-  --accent-color: #b45309;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  position: relative;
-  font-size: var(--loader-font-size);
-  font-weight: 900;
-  text-transform: uppercase;
-  color: var(--text-color);
-  width: 7.5em;
-  max-width: 92vw;
-  height: 2.2em;
-  filter: drop-shadow(0 0 0.05em var(--shine-color));
-  font-family:
-    "Inter",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  letter-spacing: 0.04em;
-}
-
-.uiverse-scrolling-loader .uiverse-text {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  position: absolute;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(1) {
-  clip-path: polygon(0% 0%, 11.11% 0%, 11.11% 100%, 0% 100%);
-  font-size: calc(var(--loader-font-size) * 0.5);
-  margin-left: -2.1em;
-  opacity: 0.6;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(2) {
-  clip-path: polygon(11.11% 0%, 22.22% 0%, 22.22% 100%, 11.11% 100%);
-  font-size: calc(var(--loader-font-size) * 0.625);
-  margin-left: -0.98em;
-  opacity: 0.7;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(3) {
-  clip-path: polygon(22.22% 0%, 33.33% 0%, 33.33% 100%, 22.22% 100%);
-  font-size: calc(var(--loader-font-size) * 0.77);
-  margin-left: -0.33em;
-  opacity: 0.8;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(4) {
-  clip-path: polygon(33.33% 0%, 44.44% 0%, 44.44% 100%, 33.33% 100%);
-  font-size: calc(var(--loader-font-size) * 0.91);
-  margin-left: -0.05em;
-  opacity: 0.9;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(5) {
-  clip-path: polygon(44.44% 0%, 55.55% 0%, 55.55% 100%, 44.44% 100%);
-  font-size: var(--loader-font-size);
-  margin-left: 0em;
-  opacity: 1;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(6) {
-  clip-path: polygon(55.55% 0%, 66.66% 0%, 66.66% 100%, 55.55% 100%);
-  font-size: calc(var(--loader-font-size) * 0.91);
-  margin-left: 0.05em;
-  opacity: 0.9;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(7) {
-  clip-path: polygon(66.66% 0%, 77.77% 0%, 77.77% 100%, 66.66% 100%);
-  font-size: calc(var(--loader-font-size) * 0.77);
-  margin-left: 0.33em;
-  opacity: 0.8;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(8) {
-  clip-path: polygon(77.77% 0%, 88.88% 0%, 88.88% 100%, 77.77% 100%);
-  font-size: calc(var(--loader-font-size) * 0.625);
-  margin-left: 0.98em;
-  opacity: 0.7;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(9) {
-  clip-path: polygon(88.88% 0%, 100% 0%, 100% 100%, 88.88% 100%);
-  font-size: calc(var(--loader-font-size) * 0.5);
-  margin-left: 2.1em;
-  opacity: 0.6;
-}
-
-.uiverse-scrolling-loader .uiverse-text span {
-  animation:
-    uiverse-scrolling 2s cubic-bezier(0.1, 0.6, 0.9, 0.4) infinite,
-    uiverse-shadow 2s cubic-bezier(0.1, 0.6, 0.9, 0.4) infinite;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(1) span {
-  background: linear-gradient(
-    to right,
-    var(--text-color) 4%,
-    var(--shadow-color) 7%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(2) span {
-  background: linear-gradient(
-    to right,
-    var(--text-color) 9%,
-    var(--shadow-color) 13%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(3) span {
-  background: linear-gradient(
-    to right,
-    var(--text-color) 15%,
-    var(--shadow-color) 18%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(4) span {
-  background: linear-gradient(
-    to right,
-    var(--text-color) 20%,
-    var(--shadow-color) 23%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(5) span {
-  background: linear-gradient(
-    to right,
-    var(--text-color) 25%,
-    var(--shadow-color) 28%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(6) span {
-  background: linear-gradient(
-    to right,
-    var(--shadow-color) 29%,
-    var(--text-color) 32%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(7) span {
-  background: linear-gradient(
-    to right,
-    var(--shadow-color) 34%,
-    var(--text-color) 37%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(8) span {
-  background: linear-gradient(
-    to right,
-    var(--shadow-color) 39%,
-    var(--text-color) 42%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-text:nth-child(9) span {
-  background: linear-gradient(
-    to right,
-    var(--shadow-color) 45%,
-    var(--text-color) 48%
-  );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.uiverse-scrolling-loader .uiverse-line {
-  position: absolute;
-  bottom: 0.15em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  height: clamp(3px, 0.45vw, 5px);
-  width: 5.5em;
-  max-width: 85%;
-  border-radius: 9999px;
-}
-
-.uiverse-scrolling-loader .uiverse-line::before {
-  content: "";
-  position: absolute;
-  height: 100%;
-  width: 100%;
-  background-color: var(--text-color);
-  opacity: 0.15;
-  border-radius: 9999px;
-}
-
-.uiverse-scrolling-loader .uiverse-line::after {
-  content: "";
-  position: absolute;
-  height: 100%;
-  width: 100%;
-  background-color: var(--accent-color, #b45309);
-  border-radius: 9999px;
-  transform: translateX(-90%);
-  animation: uiverse-wobble 2s cubic-bezier(0.5, 0.8, 0.5, 0.2) infinite;
-}
-
-@keyframes uiverse-wobble {
-  0% {
-    transform: translateX(-90%);
-  }
-  50% {
-    transform: translateX(90%);
-  }
-  100% {
-    transform: translateX(-90%);
-  }
-}
-
-@keyframes uiverse-scrolling {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes uiverse-shadow {
-  0% {
-    background-position: -98% 0;
-  }
-  100% {
-    background-position: 102% 0;
-  }
-}
-
 /* Institutional Splash Screen Title Uniform Alignment */
 .splash-title {
   text-wrap: balance;
@@ -517,4 +262,44 @@ MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
   .splash-title {
     white-space: nowrap;
   }
+}
+
+/* Shared restrained radius scale across the application. */
+.rounded,
+.rounded-sm,
+[class~="rounded-[2px]"] {
+  border-radius: 4px;
+}
+
+.rounded-md {
+  border-radius: 6px;
+}
+
+.rounded-lg,
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl {
+  border-radius: 8px;
+}
+
+.rounded-r-md {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.rounded-t-md {
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+button:not(.rounded-full):not(.rounded-r-md) {
+  border-radius: 6px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  border-radius: 4px;
 }

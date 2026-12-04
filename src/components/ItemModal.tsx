@@ -6,11 +6,19 @@ import {
   Facility,
   DEFAULT_FACILITIES,
   DEFAULT_FACILITY_ID,
+  getFacility,
   normalizeFacilityId,
 } from "../types/inventory";
-import { X } from "lucide-react";
+import { DEFAULT_CATEGORY_OPTIONS } from "../data/defaultData";
+import { X, QrCode } from "lucide-react";
+import {
+  generateBatchBarcode,
+  generateEquipmentBarcode,
+} from "../utils/barcode";
+import { BarcodePreview } from "./BarcodePreview";
 
 interface Props {
+  key?: string | number;
   isOpen: boolean;
   onClose: () => void;
   editingItem: InventoryItem | null;
@@ -47,6 +55,15 @@ export const ItemModal: React.FC<Props> = ({
           condition: cond,
           deployedTo: item.deployedTo || item.deployedLocation || "",
           deployedLocation: item.deployedLocation || item.deployedTo || "",
+          barcode: item.barcode || "",
+          isBatch: Boolean(item.isBatch),
+          batchCode: item.batchCode || "",
+          batchQuantity:
+            item.batchQuantity !== undefined
+              ? item.batchQuantity
+              : (item.quantity ?? ""),
+          expirationDate: item.expirationDate || "",
+          serialNumber: item.serialNumber || "",
         };
         columns.forEach((col) => {
           if (initial[col.id] === undefined) {
@@ -69,10 +86,16 @@ export const ItemModal: React.FC<Props> = ({
         units: "pcs",
         status: "Working",
         condition: "Working",
-        category: "Tools",
+        category: DEFAULT_CATEGORY_OPTIONS[0],
         remarks: "",
         deployedTo: "",
         deployedLocation: "",
+        barcode: "",
+        isBatch: false,
+        batchCode: "",
+        batchQuantity: "",
+        expirationDate: "",
+        serialNumber: "",
       };
       columns.forEach((col) => {
         if (initial[col.id] === undefined) {
@@ -86,6 +109,9 @@ export const ItemModal: React.FC<Props> = ({
 
   const [formData, setFormData] = useState<Record<string, any>>(() =>
     getInitialFormData(editingItem),
+  );
+  const [showLotExpiry, setShowLotExpiry] = useState<boolean>(() =>
+    Boolean(editingItem?.batchCode || editingItem?.expirationDate),
   );
 
   React.useEffect(() => {
@@ -158,7 +184,7 @@ export const ItemModal: React.FC<Props> = ({
         targetRoom?.facility || formData.facility || DEFAULT_FACILITY_ID,
         facilities,
       ),
-      category: formData.category || "General",
+      category: formData.category || DEFAULT_CATEGORY_OPTIONS[0],
       status: cond,
       condition: cond,
       quantity: Math.max(0, Number(formData.quantity) || 0),
@@ -180,18 +206,6 @@ export const ItemModal: React.FC<Props> = ({
         {/* Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <img
-              src="/logo-sm.png"
-              alt="KM100 Logo"
-              width={36}
-              height={36}
-              className="w-9 h-9 object-contain select-none"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.onerror = null;
-                target.src = "/favicon.png";
-              }}
-            />
             <div>
               <h3
                 id="item-modal-title"
@@ -208,7 +222,7 @@ export const ItemModal: React.FC<Props> = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             <X size={16} />
           </button>
@@ -240,7 +254,7 @@ export const ItemModal: React.FC<Props> = ({
               onChange={(e) =>
                 setFormData({ ...formData, roomId: e.target.value })
               }
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-white font-medium"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-white font-medium"
               required
             >
               {facilities.map((facility) => {
@@ -292,24 +306,7 @@ export const ItemModal: React.FC<Props> = ({
                     ? ["Working", "Used", "Defective", "Empty", "Incomplete"]
                     : col.id === "units"
                       ? ["pcs", "set", "box", "roll", "pack"]
-                      : [
-                          "Tools",
-                          "Deployed",
-                          "PC Hardware",
-                          "Peripheral",
-                          "Cables and Wires",
-                          "Consumables",
-                          "Diagnostic",
-                          "Networking",
-                        ];
-
-              if (
-                col.id === "category" &&
-                !options.includes("Deployed") &&
-                !options.includes("Deploy")
-              ) {
-                options = ["Deployed", ...options];
-              }
+                      : [...DEFAULT_CATEGORY_OPTIONS];
 
               if (
                 (col.id === "status" || col.id === "condition") &&
@@ -321,6 +318,16 @@ export const ItemModal: React.FC<Props> = ({
                   "Deployed",
                   ...options.filter((o) => o !== "Working"),
                 ];
+              }
+
+              const currentStrVal = String(val ?? "").trim();
+              if (
+                currentStrVal &&
+                !options.some(
+                  (o) => o.trim().toLowerCase() === currentStrVal.toLowerCase(),
+                )
+              ) {
+                options = [currentStrVal, ...options];
               }
 
               return (
@@ -344,7 +351,7 @@ export const ItemModal: React.FC<Props> = ({
                         setFormData({ ...formData, [col.id]: nextVal });
                       }
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-white font-medium"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-white font-medium"
                     required={col.required}
                   >
                     {options.map((opt) => (
@@ -377,7 +384,7 @@ export const ItemModal: React.FC<Props> = ({
                             : Math.max(0, Number(e.target.value) || 0),
                       })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-white tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-white tabular-nums"
                     required={col.required}
                   />
                 </div>
@@ -397,12 +404,182 @@ export const ItemModal: React.FC<Props> = ({
                   onChange={(e) =>
                     setFormData({ ...formData, [col.id]: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-amber-500/40 text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-primary-500/40 text-slate-900 dark:text-white"
                   required={col.required}
                 />
               </div>
             );
           })}
+
+          {/* QR Code & Batch Tracking */}
+          <div className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <QrCode
+                  size={15}
+                  className="text-slate-600 dark:text-slate-400"
+                />
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  QR CODE & BATCH TRACKING
+                </span>
+              </div>
+
+              <div className="inline-flex rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, isBatch: false })}
+                  className={`rounded px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                    !formData.isBatch
+                      ? "bg-primary-700 text-white"
+                      : "text-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  Individual Equipment
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, isBatch: true })}
+                  className={`rounded px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                    formData.isBatch
+                      ? "bg-primary-700 text-white"
+                      : "text-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  Per Batch (Small Items)
+                </button>
+              </div>
+            </div>
+
+            <div
+              className={`grid grid-cols-1 ${
+                !formData.isBatch ? "sm:grid-cols-2" : ""
+              } gap-2.5`}
+            >
+              {/* Left side: QR Code input + Generate button */}
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {formData.isBatch ? "Batch QR Code" : "Equipment QR Code"}
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={formData.barcode || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, barcode: e.target.value })
+                    }
+                    placeholder={
+                      formData.isBatch ? "KM100-BCH-..." : "KM100-EQ-..."
+                    }
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const generated = formData.isBatch
+                        ? generateBatchBarcode(formData.name)
+                        : generateEquipmentBarcode(formData.name);
+                      setFormData({
+                        ...formData,
+                        barcode: generated,
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
+                  >
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              {/* Right side: Serial Number (Individual Equipment only) */}
+              {!formData.isBatch && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Serial Number (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.serialNumber || ""}
+                    onChange={(e) =>
+                      setFormData({ ...formData, serialNumber: e.target.value })
+                    }
+                    placeholder="e.g., SN-2026-0041"
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Optional Lot / Expiry Info Toggle (Per Batch only) */}
+            {formData.isBatch && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLotExpiry((prev) => !prev)}
+                  className="text-[11px] font-semibold text-primary-700 dark:text-primary-400 hover:underline cursor-pointer"
+                >
+                  {showLotExpiry
+                    ? "− Hide Lot / Expiry Info"
+                    : "+ Add Lot / Expiry Info (Optional)"}
+                </button>
+
+                {showLotExpiry && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Lot Number
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.batchCode || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            batchCode: e.target.value,
+                          })
+                        }
+                        placeholder="e.g., LOT-2026-A"
+                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Expiration Date
+                      </label>
+                      <input
+                        type="date"
+                        value={formData.expirationDate || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            expirationDate: e.target.value,
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {formData.barcode && (
+              <BarcodePreview
+                code={formData.barcode}
+                itemName={formData.name}
+                facilityName={(() => {
+                  const roomObj = rooms.find((r) => r.id === formData.roomId);
+                  const fac = getFacility(
+                    roomObj?.facility || formData.facility,
+                    facilities,
+                  );
+                  return fac.fullName || fac.name;
+                })()}
+                isBatch={Boolean(formData.isBatch)}
+                batchCode={formData.batchCode}
+                batchQuantity={formData.quantity}
+              />
+            )}
+          </div>
 
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
             <button
@@ -414,7 +591,7 @@ export const ItemModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl font-semibold bg-amber-700 hover:bg-amber-800 text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+              className="px-5 py-2 rounded-xl font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer"
             >
               {isEditing ? "Save Changes" : "Create Item"}
             </button>

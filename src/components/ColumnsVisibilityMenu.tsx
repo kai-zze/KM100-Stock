@@ -50,7 +50,7 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        className="w-full justify-center md:w-auto flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer"
+        className="w-full justify-center md:w-auto flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500/30 cursor-pointer"
         title="Visible columns"
         aria-haspopup="menu"
         aria-expanded={isOpen}
@@ -60,7 +60,7 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
           className="text-slate-500 dark:text-slate-400 shrink-0"
         />
         <span className="truncate">Columns</span>
-        <ChevronDown size={12} className="text-slate-400 shrink-0" />
+        <ChevronDown size={12} className="text-slate-500 dark:text-slate-400 shrink-0" />
       </button>
 
       {isOpen && (
@@ -72,7 +72,7 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
           {/* Header */}
           <div className="flex items-center justify-between px-3.5 py-2 font-medium text-slate-500 dark:text-slate-400 text-xs border-b border-slate-100 dark:border-slate-800">
             <span className="font-semibold">Visible columns</span>
-            <span className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded font-bold tabular-nums">
+            <span className="text-xs text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 px-2 py-0.5 rounded font-bold tabular-nums">
               {visibleCount} / {columns.length}
             </span>
           </div>
@@ -99,20 +99,20 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
                       onChange={() => {
                         if (!isLastVisible) onToggleColumn(column.id);
                       }}
-                      className="h-4 w-4 rounded border-slate-300 text-amber-700 focus:ring-amber-600 cursor-pointer disabled:cursor-not-allowed"
+                      className="h-4 w-4 rounded border-slate-300 text-primary-700 focus:ring-primary-600 cursor-pointer disabled:cursor-not-allowed"
                     />
                     <span
                       className={`truncate text-xs sm:text-sm ${
                         isVisible
                           ? "font-medium text-slate-800 dark:text-slate-200"
-                          : "text-slate-400 dark:text-slate-500 line-through"
+                          : "text-slate-500 dark:text-slate-400 line-through"
                       }`}
                     >
                       {column.label}
                     </span>
                   </div>
                   {column.isSystem && (
-                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 shrink-0 ml-2">
+                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0 ml-2">
                       sys
                     </span>
                   )}
@@ -130,7 +130,7 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
                   setIsOpen(false);
                   onOpenSchemaBuilder();
                 }}
-                className="w-full text-amber-700 dark:text-amber-400 font-semibold hover:text-amber-800 dark:hover:text-amber-300 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm transition-colors rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                className="w-full text-primary-700 dark:text-primary-400 font-semibold hover:text-primary-800 dark:hover:text-primary-300 flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm transition-colors rounded-lg hover:bg-primary-50 dark:hover:bg-primary-950/40 cursor-pointer"
               >
                 <Sliders size={14} />
                 <span>Customize columns</span>

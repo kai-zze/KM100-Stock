@@ -1,8 +1,3 @@
-/*
-From Uiverse.io by andrew-manzyk - https://uiverse.io/andrew-manzyk/unlucky-mouse-21
-MIT License, Copyright (c) andrew-manzyk (Andrew Manzyk)
-*/
-
 import React from "react";
 import { ScrollingLoader } from "./ScrollingLoader";
 
@@ -12,47 +7,55 @@ interface SplashScreenProps {
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({
   isFading = false,
-}) => {
-  return (
+}) => (
+  <div
+    id="institutional-splash-screen"
+    className={`fixed inset-0 z-50 flex h-[100dvh] w-full select-none flex-col items-center justify-center overflow-hidden bg-slate-50 px-6 text-center font-heading transition-opacity duration-[400ms] ease-out ${
+      isFading ? "pointer-events-none opacity-0" : "opacity-100"
+    }`}
+    style={{
+      background:
+        "radial-gradient(ellipse at 50% 42%, #ffffff 0%, #f8fafc 58%, #eef2f7 100%)",
+    }}
+    aria-busy="true"
+    aria-label="Loading KM100 Inventory Management System"
+  >
     <div
-      id="institutional-splash-screen"
-      className={`fixed inset-0 z-50 flex h-[100dvh] w-full select-none flex-col items-center justify-center bg-white dark:bg-slate-950 px-6 text-center font-heading transition-opacity duration-[400ms] ease-out ${
-        isFading ? "pointer-events-none opacity-0" : "opacity-100"
-      }`}
-      role="status"
-      aria-label="Loading KM100 Inventory Management System"
-    >
-      {/* Top Institutional Gradient Accent */}
-      <div className="absolute left-0 right-0 top-0 h-[3px] bg-gradient-to-r from-amber-700 via-orange-600 to-amber-500" />
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 opacity-[0.32]"
+      style={{
+        backgroundImage:
+          "linear-gradient(rgba(71,85,105,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(71,85,105,0.07) 1px, transparent 1px)",
+        backgroundSize: "48px 48px",
+        maskImage:
+          "radial-gradient(ellipse at center, black 0%, transparent 72%)",
+      }}
+    />
+    <div
+      aria-hidden="true"
+      className="absolute left-0 right-0 top-0 h-[3px] bg-[#f37021] shadow-[0_0_20px_rgba(243,112,33,0.55)]"
+    />
 
-      {/* Institutional Brand Header (Centered, Adaptive & Balanced) */}
-      <div className="flex w-full flex-col items-center justify-center max-w-4xl px-4 text-center">
-        <img
-          src="/logo-sm.png"
-          alt="KM100 Official Emblem"
-          width={72}
-          height={72}
-          className="h-[clamp(52px,8vw,72px)] w-[clamp(52px,8vw,72px)] shrink-0 rounded-full object-contain mb-3 sm:mb-4 filter drop-shadow-md"
+    <div className="relative flex flex-col items-center">
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.32em] text-primary-700 sm:text-xs">
+        KM100
+      </p>
+      <h1 className="splash-title text-[clamp(1.2rem,3vw,2rem)] font-extrabold tracking-tight text-slate-900 leading-tight">
+        Inventory Management System
+      </h1>
+
+      <div className="mt-8 flex justify-center px-4 sm:mt-10">
+        <ScrollingLoader
+          text="Loading"
+          size="4em"
+          className="scale-[0.68] sm:scale-[1.2]"
+          textColor="#334155"
+          shadowColor="#94a3b8"
+          accentColor="#f37021"
         />
-
-        <h1 className="splash-title text-[clamp(1.15rem,2.2vw,1.75rem)] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-          KM100 SKILLS AND TRAINING CENTER, INC.
-        </h1>
-
-        <p className="mt-1.5 sm:mt-2 font-sans text-[clamp(0.8rem,1.4vw,0.95rem)] font-medium text-slate-500 dark:text-slate-400 leading-relaxed max-w-md">
-          Property Custody &amp; Inventory Management System
-        </p>
-      </div>
-
-      {/* Uiverse.io Scrolling Loader (Adaptive Across All Screen Sizes & Devices) */}
-      <div
-        className="mt-8 sm:mt-12 md:mt-14 flex justify-center w-full overflow-hidden px-4"
-        aria-hidden="true"
-      >
-        <ScrollingLoader text="Loading" />
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 export default SplashScreen;

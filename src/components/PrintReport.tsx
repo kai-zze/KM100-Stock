@@ -1,7 +1,14 @@
 import React, { useMemo } from "react";
-import { InventoryItem, Room } from "../types/inventory";
+import {
+  DEFAULT_FACILITIES,
+  Facility,
+  InventoryItem,
+  Room,
+  getFacility,
+  getFacilityLogo,
+  getFacilityPrintName,
+} from "../types/inventory";
 import { normalizeStatus } from "../utils/status";
-import { KM100_LOGO_BASE64 } from "../data/logoBase64";
 
 // ── 1. Type Definitions & Interfaces ─────────────────────────────────────────
 
@@ -13,6 +20,7 @@ interface Props {
   /** Current facility scope name (e.g. specific room or "All Facilities") */
   facilityName: string;
   facilityId?: string;
+  facilities?: Facility[];
 }
 
 // ── 2. Static Constants & Pure Data Transformers (Module Scope) ──────────────
@@ -91,6 +99,7 @@ export const PrintReport: React.FC<Props> = ({
   rooms,
   facilityName,
   facilityId,
+  facilities = DEFAULT_FACILITIES,
 }) => {
   // Clean, normalized items for the audit table
   const reportItems = useMemo(() => normalizeReportInventory(items), [items]);
@@ -115,29 +124,22 @@ export const PrintReport: React.FC<Props> = ({
     year: "numeric",
   });
 
+  const facility = useMemo(
+    () => (facilityId ? getFacility(facilityId, facilities) : null),
+    [facilityId, facilities],
+  );
+  const institutionName = getFacilityPrintName(facility) || "All Companies";
+  const facilityLogo = getFacilityLogo(facility);
+
   const docRef = useMemo(() => {
     const now = new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
     const rand = Math.floor(Math.random() * 9000) + 1000;
-    return `KM100-AIR-${y}-${m}${d}-${rand}`;
-  }, [facilityId, facilityName, reportItems.length]);
-
-  const institutionName = useMemo(() => {
-    if (facilityId === "PETC" || facilityId === "fac-petc")
-      return "KM100 PRIVATE EMISSION TESTING CENTER (PETC)";
-    if (facilityId === "KNOAH_MARI" || facilityId === "fac-knoah-mari")
-      return "KNOAH MARI CAFÉ & EVENTS";
-    if (facilityId === "RED_GOOSE" || facilityId === "fac-red-goose")
-      return "RED GOOSE RESTO & CAFÉ";
-    if (facilityId === "STC" || facilityId === "fac-km100-stc")
-      return "KM100 SKILLS AND TRAINING CENTER, INC.";
-    if (facilityName && facilityName !== "All Facilities") {
-      return `${facilityName.toUpperCase()} — PROPERTY CUSTODY`;
-    }
-    return "KM100 ENTERPRISE — MULTI-FACILITY PROPERTY CUSTODY";
-  }, [facilityId, facilityName]);
+    const companyCode = facility?.code || "ENTERPRISE";
+    return `${companyCode}-AIR-${y}-${m}${d}-${rand}`;
+  }, [facility, facilityName, reportItems.length]);
 
   const scopeDisplay =
     !facilityName ||
@@ -148,29 +150,20 @@ export const PrintReport: React.FC<Props> = ({
 
   return (
     <div id="printable-report" className="print-only bg-white p-7 text-black">
-      {/* ── Document Header & Institutional Brand ───────────────────── */}
+      {/* ── Document Header & Company Name ─────────────────────────── */}
       <div className="flex items-center justify-between border-b-2 border-black pb-4 mb-4">
-        <div className="flex items-center gap-4">
-          <img
-            src={KM100_LOGO_BASE64}
-            alt="KM100 Logo"
-            width={56}
-            height={56}
-            className="w-14 h-14 object-contain rounded-full shrink-0"
-            style={{
-              width: "56px",
-              height: "56px",
-              objectFit: "contain",
-              borderRadius: "9999px",
-            }}
-          />
+        <div className="flex items-center gap-3">
+          {facilityLogo && (
+            <img
+              src={facilityLogo}
+              alt={`${institutionName} logo`}
+              className="h-14 w-14 shrink-0 object-contain"
+            />
+          )}
           <div>
             <h1 className="text-xl font-bold tracking-tight text-black">
               {institutionName}
             </h1>
-            <p className="text-xs text-gray-700">
-              Official Physical Asset &amp; Property Inventory System
-            </p>
             <h2 className="text-sm font-bold uppercase tracking-wider text-black mt-1">
               OFFICIAL PHYSICAL INVENTORY REPORT
             </h2>
@@ -187,19 +180,11 @@ export const PrintReport: React.FC<Props> = ({
             Doc. Ref.: <strong className="text-black">{docRef}</strong>
           </div>
           <div>
-            Catalog Items:{" "}
-            <strong className="text-black">
-              {totalItems.toLocaleString()}
-            </strong>{" "}
-            &middot; Total Units:{" "}
-            <strong className="text-black">
-              {totalUnits.toLocaleString()}
-            </strong>
+            Catalog Items: <strong className="text-black">{totalItems.toLocaleString()}</strong>
+            &middot; Total Units: <strong className="text-black">{totalUnits.toLocaleString()}</strong>
           </div>
         </div>
       </div>
-
-      {/* ── Official Inventory Audit Table ──────────────────────────── */}
       <table className="mb-6 w-full table-fixed border-collapse border border-black bg-white text-left text-[9px]">
         <thead>
           <tr className="bg-white font-bold text-black">
@@ -330,12 +315,10 @@ export const PrintReport: React.FC<Props> = ({
       {/* ── Legal & Compliance Footer ───────────────────────────────── */}
       <footer className="mt-5 text-center text-[8px] text-gray-600 break-inside-avoid">
         <p>
-          This document is an official record of KM100 Skills and Training
-          Center, Inc &mdash; unauthorized reproduction or alteration is
-          prohibited
+          Company record: {institutionName}. Unauthorized reproduction or alteration is prohibited.
         </p>
         <p>
-          Generated from KM100 Inventory Management System &mdash; {auditDate}
+          Inventory Management System &mdash; {auditDate}
         </p>
       </footer>
     </div>

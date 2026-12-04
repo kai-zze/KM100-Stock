@@ -318,6 +318,17 @@ declare module "lucide-react" {
   export const Lock: Icon;
   export const User: Icon;
   export const UserPlus: Icon;
+  export const UserCheck: Icon;
+  export const Calendar: Icon;
+  export const ClipboardCheck: Icon;
+  export const Clock: Icon;
+  export const AlertCircle: Icon;
+  export const BarChart3: Icon;
+  export const Bell: Icon;
+  export const Ticket: Icon;
+  export const ScanLine: Icon;
+  export const QrCode: Icon;
+  export const Camera: Icon;
   export const Key: Icon;
   export const KeyRound: Icon;
   export const Shield: Icon;
