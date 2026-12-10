@@ -54,14 +54,12 @@ export const PLATFORM_ACCENT: TenantAccent = {
   ink: "#7a3a06",
 };
 
-// Distinct accent for the Property Custodian when viewing all facilities.
-// Kept separate from every facility palette so the cross-facility scope is
-// immediately recognizable.
+// Institutional orange accent for the Property Custodian when viewing all facilities.
 export const CUSTODIAN_ALL_FACILITIES_ACCENT: TenantAccent = {
-  accent: "#334155",
-  strong: "#1e293b",
-  soft: "#f1f5f9",
-  ink: "#0f172a",
+  accent: "#ea580c",
+  strong: "#c2410c",
+  soft: "#fff7ed",
+  ink: "#7c2d12",
 };
 
 export function getFacilityPrintName(facility?: Facility | null): string {

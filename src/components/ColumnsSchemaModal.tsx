@@ -365,7 +365,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                               {idx + 1}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider shrink-0 ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] uppercase font-bold tracking-wider shrink-0 ${
                                 col.type === "dropdown"
                                   ? "bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-300 border border-primary-200/80 dark:border-primary-800"
                                   : col.type === "number"
@@ -376,12 +376,12 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                               {col.type}
                             </span>
                             {col.type === "dropdown" && (
-                              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
                                 ({options.length} choices)
                               </span>
                             )}
                             {col.isSystem && (
-                              <span className="text-[10px] text-primary-700 dark:text-primary-400 font-semibold italic shrink-0 whitespace-nowrap">
+                              <span className="text-[11px] text-primary-700 dark:text-primary-400 font-semibold italic shrink-0 whitespace-nowrap">
                                 Core
                               </span>
                             )}
@@ -491,7 +491,7 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                       <div className="hidden md:flex md:items-center md:gap-2 md:shrink-0">
                         <div className="flex items-center gap-1.5 shrink-0">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider shrink-0 ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] uppercase font-bold tracking-wider shrink-0 ${
                               col.type === "dropdown"
                                 ? "bg-primary-100 dark:bg-primary-950/60 text-primary-800 dark:text-primary-300 border border-primary-200/80 dark:border-primary-800"
                                 : col.type === "number"
@@ -502,12 +502,12 @@ export const ColumnsSchemaModal: React.FC<Props> = ({
                             {col.type}
                           </span>
                           {col.type === "dropdown" && (
-                            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
                               ({options.length} choices)
                             </span>
                           )}
                           {col.isSystem && (
-                            <span className="text-[10px] text-primary-700 dark:text-primary-400 font-semibold italic shrink-0 whitespace-nowrap">
+                            <span className="text-[11px] text-primary-700 dark:text-primary-400 font-semibold italic shrink-0 whitespace-nowrap">
                               Core
                             </span>
                           )}

@@ -76,8 +76,14 @@ import { getOverallSessionStatus } from "./utils/audit";
 const lazyNamed = (loader: () => Promise<any>, name: string) =>
   (React as any).lazy(() => loader().then((mod) => ({ default: mod[name] })));
 
-const AuditCenter = lazyNamed(() => import("./components/AuditCenter"), "AuditCenter");
-const BorrowCenter = lazyNamed(() => import("./components/BorrowCenter"), "BorrowCenter");
+const AuditCenter = lazyNamed(
+  () => import("./components/AuditCenter"),
+  "AuditCenter",
+);
+const BorrowCenter = lazyNamed(
+  () => import("./components/BorrowCenter"),
+  "BorrowCenter",
+);
 const BarcodeScanModal = lazyNamed(
   () => import("./components/BarcodeScanModal"),
   "BarcodeScanModal",
@@ -500,7 +506,13 @@ export function App() {
         }
       }
     },
-    [currentUser?.role, currentUser?.facilityId, rooms, selectedRoomId, facilities],
+    [
+      currentUser?.role,
+      currentUser?.facilityId,
+      rooms,
+      selectedRoomId,
+      facilities,
+    ],
   );
 
   // Smoothly reset scroll position to top on room/view switch
@@ -592,11 +604,16 @@ export function App() {
   }, [rooms]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
-    } catch {
-      // ignore storage quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(items));
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [items]);
 
   useEffect(() => {
@@ -853,10 +870,7 @@ export function App() {
         if (needsAttentionFilter && !isNeedsAttention(item)) return false;
         if (outOfStockFilter && !isOutOfStockOrEmpty(item)) return false;
 
-        if (
-          query &&
-          !searchableTextByItemId.get(item.id)?.includes(query)
-        ) {
+        if (query && !searchableTextByItemId.get(item.id)?.includes(query)) {
           return false;
         }
         return true;
@@ -1973,39 +1987,39 @@ export function App() {
             {selectedRoomId === "AUDITS" && (
               <Suspense fallback={<ModalSkeleton size="lg" />}>
                 <AuditCenter
-                audits={audits}
-                facilities={facilities}
-                rooms={rooms}
-                items={items}
-                selectedFacilityId={selectedFacilityId}
-                currentUser={currentUser}
-                onSaveAudit={async (session) => {
-                  setAudits((prev) => {
-                    const exists = prev.some((a) => a.id === session.id);
-                    const next = exists
-                      ? prev.map((a) => (a.id === session.id ? session : a))
-                      : [session, ...prev];
-                    writeLocalAudits(next);
-                    return next;
-                  });
-                  const synced = await auditService.upsertAudit(session);
-                  showToast(
-                    synced
-                      ? `Audit "${session.title}" saved and synced.`
-                      : `Audit "${session.title}" saved locally.`,
-                    "success",
-                  );
-                }}
-                onDeleteAudit={async (id) => {
-                  setAudits((prev) => {
-                    const next = prev.filter((a) => a.id !== id);
-                    writeLocalAudits(next);
-                    return next;
-                  });
-                  await auditService.deleteAudit(id);
-                  showToast("Audit schedule deleted.", "success");
-                }}
-                onBackToOverview={() => setSelectedRoomId("ALL")}
+                  audits={audits}
+                  facilities={facilities}
+                  rooms={rooms}
+                  items={items}
+                  selectedFacilityId={selectedFacilityId}
+                  currentUser={currentUser}
+                  onSaveAudit={async (session) => {
+                    setAudits((prev) => {
+                      const exists = prev.some((a) => a.id === session.id);
+                      const next = exists
+                        ? prev.map((a) => (a.id === session.id ? session : a))
+                        : [session, ...prev];
+                      writeLocalAudits(next);
+                      return next;
+                    });
+                    const synced = await auditService.upsertAudit(session);
+                    showToast(
+                      synced
+                        ? `Audit "${session.title}" saved and synced.`
+                        : `Audit "${session.title}" saved locally.`,
+                      "success",
+                    );
+                  }}
+                  onDeleteAudit={async (id) => {
+                    setAudits((prev) => {
+                      const next = prev.filter((a) => a.id !== id);
+                      writeLocalAudits(next);
+                      return next;
+                    });
+                    await auditService.deleteAudit(id);
+                    showToast("Audit schedule deleted.", "success");
+                  }}
+                  onBackToOverview={() => setSelectedRoomId("ALL")}
                 />
               </Suspense>
             )}
@@ -2014,21 +2028,84 @@ export function App() {
             {selectedRoomId === "BORROWING" && supportsBorrowing && (
               <Suspense fallback={<ModalSkeleton size="lg" />}>
                 <BorrowCenter
-                tickets={
-                  detectOverdueTickets(borrowTickets, custodianNotifications)
-                    .tickets
-                }
-                facilities={facilities}
-                rooms={rooms}
-                items={items}
-                selectedFacilityId={selectedFacilityId}
-                currentUser={currentUser}
-                onCreateTicket={async (ticket, issueImmediately) => {
-                  if (issueImmediately && currentUser) {
+                  tickets={
+                    detectOverdueTickets(borrowTickets, custodianNotifications)
+                      .tickets
+                  }
+                  facilities={facilities}
+                  rooms={rooms}
+                  items={items}
+                  selectedFacilityId={selectedFacilityId}
+                  currentUser={currentUser}
+                  onCreateTicket={async (ticket, issueImmediately) => {
+                    if (issueImmediately && currentUser) {
+                      const { ticket: issued, notification } =
+                        approveAndBorrowTicket(ticket, currentUser);
+                      setBorrowTickets((prev) => {
+                        const next = [issued, ...prev];
+                        writeLocalBorrowTickets(next);
+                        return next;
+                      });
+                      setCustodianNotifications((prev) => {
+                        const next = [notification, ...prev];
+                        writeLocalNotifications(next);
+                        return next;
+                      });
+                      const targetItem = itemsRef.current.find(
+                        (i) => i.id === issued.itemId,
+                      );
+                      if (targetItem) {
+                        const prevQty = Number(targetItem.quantity) || 0;
+                        const nextQty = Math.max(0, prevQty - issued.quantity);
+                        const updatedItem: InventoryItem = {
+                          ...targetItem,
+                          quantity: nextQty,
+                          deployedTo: `${issued.studentName} (via ${issued.instructorName})`,
+                          deployedLocation: issued.roomName,
+                          updatedAt: new Date().toISOString(),
+                        };
+                        setItems((prev) =>
+                          prev.map((i) =>
+                            i.id === updatedItem.id ? updatedItem : i,
+                          ),
+                        );
+                        recordInventoryLog(
+                          updatedItem,
+                          "updated",
+                          prevQty,
+                          nextQty,
+                        );
+                        inventoryService.upsertItem(updatedItem);
+                      }
+                      await Promise.all([
+                        borrowService.upsertTicket(issued),
+                        borrowService.upsertNotification(notification),
+                      ]);
+                      showToast(
+                        `Issued ${issued.itemName} to ${issued.studentName}. Property Custodian notified.`,
+                        "success",
+                      );
+                      return;
+                    }
+                    setBorrowTickets((prev) => {
+                      const next = [ticket, ...prev];
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    await borrowService.upsertTicket(ticket);
+                    showToast(
+                      `Borrow ticket ${ticket.ticketNumber} submitted for instructor approval.`,
+                      "success",
+                    );
+                  }}
+                  onApproveAndBorrow={async (ticket) => {
+                    if (!currentUser) return;
                     const { ticket: issued, notification } =
                       approveAndBorrowTicket(ticket, currentUser);
                     setBorrowTickets((prev) => {
-                      const next = [issued, ...prev];
+                      const next = prev.map((t) =>
+                        t.id === issued.id ? issued : t,
+                      );
                       writeLocalBorrowTickets(next);
                       return next;
                     });
@@ -2071,175 +2148,113 @@ export function App() {
                       `Issued ${issued.itemName} to ${issued.studentName}. Property Custodian notified.`,
                       "success",
                     );
-                    return;
-                  }
-                  setBorrowTickets((prev) => {
-                    const next = [ticket, ...prev];
-                    writeLocalBorrowTickets(next);
-                    return next;
-                  });
-                  await borrowService.upsertTicket(ticket);
-                  showToast(
-                    `Borrow ticket ${ticket.ticketNumber} submitted for instructor approval.`,
-                    "success",
-                  );
-                }}
-                onApproveAndBorrow={async (ticket) => {
-                  if (!currentUser) return;
-                  const { ticket: issued, notification } =
-                    approveAndBorrowTicket(ticket, currentUser);
-                  setBorrowTickets((prev) => {
-                    const next = prev.map((t) =>
-                      t.id === issued.id ? issued : t,
+                  }}
+                  onApproveTicket={async (ticket) => {
+                    if (!currentUser) return;
+                    const { ticket: updated, notification } =
+                      approveBorrowTicket(ticket, currentUser);
+                    setBorrowTickets((prev) => {
+                      const next = prev.map((t) =>
+                        t.id === updated.id ? updated : t,
+                      );
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    setCustodianNotifications((prev) => {
+                      const next = [notification, ...prev];
+                      writeLocalNotifications(next);
+                      return next;
+                    });
+                    await Promise.all([
+                      borrowService.upsertTicket(updated),
+                      borrowService.upsertNotification(notification),
+                    ]);
+                    showToast(
+                      `Approved ${updated.ticketNumber}. Property Custodian notified.`,
+                      "success",
                     );
-                    writeLocalBorrowTickets(next);
-                    return next;
-                  });
-                  setCustodianNotifications((prev) => {
-                    const next = [notification, ...prev];
-                    writeLocalNotifications(next);
-                    return next;
-                  });
-                  const targetItem = itemsRef.current.find(
-                    (i) => i.id === issued.itemId,
-                  );
-                  if (targetItem) {
-                    const prevQty = Number(targetItem.quantity) || 0;
-                    const nextQty = Math.max(0, prevQty - issued.quantity);
-                    const updatedItem: InventoryItem = {
-                      ...targetItem,
-                      quantity: nextQty,
-                      deployedTo: `${issued.studentName} (via ${issued.instructorName})`,
-                      deployedLocation: issued.roomName,
-                      updatedAt: new Date().toISOString(),
-                    };
-                    setItems((prev) =>
-                      prev.map((i) =>
-                        i.id === updatedItem.id ? updatedItem : i,
-                      ),
+                  }}
+                  onRejectTicket={async (ticket, reason) => {
+                    const updated = rejectBorrowTicket(ticket, reason);
+                    setBorrowTickets((prev) => {
+                      const next = prev.map((t) =>
+                        t.id === updated.id ? updated : t,
+                      );
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    await borrowService.upsertTicket(updated);
+                    showToast(
+                      `Ticket ${updated.ticketNumber} declined.`,
+                      "info",
                     );
-                    recordInventoryLog(
-                      updatedItem,
-                      "updated",
-                      prevQty,
-                      nextQty,
+                  }}
+                  onMarkBorrowed={async (ticket) => {
+                    const updated = markTicketBorrowed(ticket);
+                    setBorrowTickets((prev) => {
+                      const next = prev.map((t) =>
+                        t.id === updated.id ? updated : t,
+                      );
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    await borrowService.upsertTicket(updated);
+                    showToast(
+                      `Marked ${updated.ticketNumber} as borrowed.`,
+                      "success",
                     );
-                    inventoryService.upsertItem(updatedItem);
-                  }
-                  await Promise.all([
-                    borrowService.upsertTicket(issued),
-                    borrowService.upsertNotification(notification),
-                  ]);
-                  showToast(
-                    `Issued ${issued.itemName} to ${issued.studentName}. Property Custodian notified.`,
-                    "success",
-                  );
-                }}
-                onApproveTicket={async (ticket) => {
-                  if (!currentUser) return;
-                  const { ticket: updated, notification } = approveBorrowTicket(
-                    ticket,
-                    currentUser,
-                  );
-                  setBorrowTickets((prev) => {
-                    const next = prev.map((t) =>
-                      t.id === updated.id ? updated : t,
+                  }}
+                  onMarkReturned={async (ticket) => {
+                    const { ticket: updated, notification } =
+                      markTicketReturned(ticket);
+                    setBorrowTickets((prev) => {
+                      const next = prev.map((t) =>
+                        t.id === updated.id ? updated : t,
+                      );
+                      writeLocalBorrowTickets(next);
+                      return next;
+                    });
+                    setCustodianNotifications((prev) => {
+                      const next = [notification, ...prev];
+                      writeLocalNotifications(next);
+                      return next;
+                    });
+                    const targetItem = itemsRef.current.find(
+                      (i) => i.id === updated.itemId,
                     );
-                    writeLocalBorrowTickets(next);
-                    return next;
-                  });
-                  setCustodianNotifications((prev) => {
-                    const next = [notification, ...prev];
-                    writeLocalNotifications(next);
-                    return next;
-                  });
-                  await Promise.all([
-                    borrowService.upsertTicket(updated),
-                    borrowService.upsertNotification(notification),
-                  ]);
-                  showToast(
-                    `Approved ${updated.ticketNumber}. Property Custodian notified.`,
-                    "success",
-                  );
-                }}
-                onRejectTicket={async (ticket, reason) => {
-                  const updated = rejectBorrowTicket(ticket, reason);
-                  setBorrowTickets((prev) => {
-                    const next = prev.map((t) =>
-                      t.id === updated.id ? updated : t,
+                    if (targetItem && ticket.borrowedAt) {
+                      const prevQty = Number(targetItem.quantity) || 0;
+                      const nextQty = prevQty + updated.quantity;
+                      const updatedItem: InventoryItem = {
+                        ...targetItem,
+                        quantity: nextQty,
+                        deployedTo: "",
+                        deployedLocation: "",
+                        updatedAt: new Date().toISOString(),
+                      };
+                      setItems((prev) =>
+                        prev.map((i) =>
+                          i.id === updatedItem.id ? updatedItem : i,
+                        ),
+                      );
+                      recordInventoryLog(
+                        updatedItem,
+                        "updated",
+                        prevQty,
+                        nextQty,
+                      );
+                      inventoryService.upsertItem(updatedItem);
+                    }
+                    await Promise.all([
+                      borrowService.upsertTicket(updated),
+                      borrowService.upsertNotification(notification),
+                    ]);
+                    showToast(
+                      `${updated.itemName} marked returned. Property Custodian notified.`,
+                      "success",
                     );
-                    writeLocalBorrowTickets(next);
-                    return next;
-                  });
-                  await borrowService.upsertTicket(updated);
-                  showToast(`Ticket ${updated.ticketNumber} declined.`, "info");
-                }}
-                onMarkBorrowed={async (ticket) => {
-                  const updated = markTicketBorrowed(ticket);
-                  setBorrowTickets((prev) => {
-                    const next = prev.map((t) =>
-                      t.id === updated.id ? updated : t,
-                    );
-                    writeLocalBorrowTickets(next);
-                    return next;
-                  });
-                  await borrowService.upsertTicket(updated);
-                  showToast(
-                    `Marked ${updated.ticketNumber} as borrowed.`,
-                    "success",
-                  );
-                }}
-                onMarkReturned={async (ticket) => {
-                  const { ticket: updated, notification } =
-                    markTicketReturned(ticket);
-                  setBorrowTickets((prev) => {
-                    const next = prev.map((t) =>
-                      t.id === updated.id ? updated : t,
-                    );
-                    writeLocalBorrowTickets(next);
-                    return next;
-                  });
-                  setCustodianNotifications((prev) => {
-                    const next = [notification, ...prev];
-                    writeLocalNotifications(next);
-                    return next;
-                  });
-                  const targetItem = itemsRef.current.find(
-                    (i) => i.id === updated.itemId,
-                  );
-                  if (targetItem && ticket.borrowedAt) {
-                    const prevQty = Number(targetItem.quantity) || 0;
-                    const nextQty = prevQty + updated.quantity;
-                    const updatedItem: InventoryItem = {
-                      ...targetItem,
-                      quantity: nextQty,
-                      deployedTo: "",
-                      deployedLocation: "",
-                      updatedAt: new Date().toISOString(),
-                    };
-                    setItems((prev) =>
-                      prev.map((i) =>
-                        i.id === updatedItem.id ? updatedItem : i,
-                      ),
-                    );
-                    recordInventoryLog(
-                      updatedItem,
-                      "updated",
-                      prevQty,
-                      nextQty,
-                    );
-                    inventoryService.upsertItem(updatedItem);
-                  }
-                  await Promise.all([
-                    borrowService.upsertTicket(updated),
-                    borrowService.upsertNotification(notification),
-                  ]);
-                  showToast(
-                    `${updated.itemName} marked returned. Property Custodian notified.`,
-                    "success",
-                  );
-                }}
-                onBackToOverview={() => setSelectedRoomId("ALL")}
+                  }}
+                  onBackToOverview={() => setSelectedRoomId("ALL")}
                 />
               </Suspense>
             )}
@@ -2494,7 +2509,7 @@ export function App() {
                   className="bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-3 flex flex-col md:flex-row md:items-center justify-between gap-3 no-print animate-enter relative z-20"
                 >
                   {/* Search box with keyboard shortcut indicator */}
-                  <div className="relative flex-1 min-w-[220px]">
+                  <div className="relative flex-1 w-full sm:min-w-[220px]">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
                       <Search size={16} />
                     </div>
@@ -3032,16 +3047,16 @@ export function App() {
       {isBarcodeScanOpen && (
         <Suspense fallback={<ModalSkeleton size="sm" />}>
           <BarcodeScanModal
-          isOpen={isBarcodeScanOpen}
-          onClose={() => setIsBarcodeScanOpen(false)}
-          items={items}
-          rooms={rooms}
-          facilities={facilities}
-          onSelectRoomAndItem={(roomId, item) => {
-            setSelectedRoomId(roomId);
-            setEditingItem(item);
-            setIsItemModalOpen(true);
-          }}
+            isOpen={isBarcodeScanOpen}
+            onClose={() => setIsBarcodeScanOpen(false)}
+            items={items}
+            rooms={rooms}
+            facilities={facilities}
+            onSelectRoomAndItem={(roomId, item) => {
+              setSelectedRoomId(roomId);
+              setEditingItem(item);
+              setIsItemModalOpen(true);
+            }}
           />
         </Suspense>
       )}
@@ -3059,7 +3074,8 @@ export function App() {
                 : "bg-primary-700 text-white"
           }`}
         >
-          {toast.message !== "Create a room in this facility before adding items." &&
+          {toast.message !==
+            "Create a room in this facility before adding items." &&
             (toast.type === "success" ? (
               <Check size={18} />
             ) : (

@@ -59,47 +59,37 @@ function formatDateTime(value?: string): string {
 }
 
 function TicketStatusBadge({ status }: { status: BorrowTicketStatus }) {
-  const styles: Record<
-    BorrowTicketStatus,
-    { label: string; cls: string; dot: string }
-  > = {
+  const styles: Record<BorrowTicketStatus, { label: string; cls: string }> = {
     pending_instructor: {
       label: "Pending Instructor",
       cls: "border-caution-200 dark:border-caution-800 bg-caution-50 dark:bg-caution-950/50 text-caution-800 dark:text-caution-300",
-      dot: "bg-caution-500",
     },
     approved: {
       label: "Approved (Custodian Notified)",
       cls: "border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300",
-      dot: "bg-blue-500",
     },
     borrowed: {
       label: "Borrowed (Not Yet Returned)",
       cls: "border-caution-200 dark:border-caution-800 bg-caution-50 dark:bg-caution-950/50 text-caution-800 dark:text-caution-300",
-      dot: "bg-caution-600",
     },
     returned: {
       label: "Returned",
       cls: "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300",
-      dot: "bg-emerald-500",
     },
     overdue: {
       label: "Overdue (Unreturned)",
       cls: "border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300",
-      dot: "bg-rose-500",
     },
     rejected: {
       label: "Declined",
       cls: "border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
-      dot: "bg-slate-400",
     },
   };
   const cfg = styles[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cfg.cls}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${cfg.cls}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
       {cfg.label}
     </span>
   );
@@ -345,14 +335,14 @@ export const BorrowCenter: React.FC<Props> = ({
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
                     {ticket.status === "pending_instructor" && canApprove && (
                       <>
                         {onApproveAndBorrow && (
                           <button
                             type="button"
                             onClick={() => onApproveAndBorrow(ticket)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 hover:bg-primary-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                            className="inline-flex flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-primary-700 hover:bg-primary-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                           >
                             <Check size={14} /> Let Student Borrow & Notify
                           </button>
@@ -360,7 +350,7 @@ export const BorrowCenter: React.FC<Props> = ({
                         <button
                           type="button"
                           onClick={() => onApproveTicket(ticket)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                          className="inline-flex flex-1 sm:flex-initial justify-center items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                         >
                           <Check size={14} /> Approve Only
                         </button>
@@ -372,7 +362,7 @@ export const BorrowCenter: React.FC<Props> = ({
                               "Declined by training instructor",
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
+                          className="inline-flex flex-1 sm:flex-initial justify-center items-center gap-1 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 cursor-pointer"
                         >
                           <X size={14} /> Decline
                         </button>
@@ -383,7 +373,7 @@ export const BorrowCenter: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() => onMarkBorrowed(ticket)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 hover:bg-primary-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                        className="inline-flex w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl bg-primary-700 hover:bg-primary-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                       >
                         Mark Handed Over (Borrowed)
                       </button>
@@ -395,7 +385,7 @@ export const BorrowCenter: React.FC<Props> = ({
                         <button
                           type="button"
                           onClick={() => onMarkReturned(ticket)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                          className="inline-flex w-full sm:w-auto justify-center items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
                         >
                           <RotateCcw size={14} /> Mark Returned
                         </button>

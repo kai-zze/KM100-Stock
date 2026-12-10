@@ -558,12 +558,16 @@ export const LoginScreen: React.FC<Props> = ({
       return;
     }
     if (!isKm100Company && role !== "staff") {
-      setErrorMessage("Only Staff accounts can be registered for this company.");
+      setErrorMessage(
+        "Only Staff accounts can be registered for this company.",
+      );
       setRole("staff");
       return;
     }
     if (role === "instructor" && !isKm100Company) {
-      setErrorMessage("Training Instructor accounts are only available for KM100.");
+      setErrorMessage(
+        "Training Instructor accounts are only available for KM100.",
+      );
       setRole("staff");
       return;
     }
@@ -642,7 +646,7 @@ export const LoginScreen: React.FC<Props> = ({
   };
 
   return (
-    <div className="auth-palette relative flex min-h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 p-3 sm:p-6 text-slate-900 dark:text-slate-100 selection:bg-primary-500/20 selection:text-primary-800 dark:selection:text-primary-200">
+    <div className="auth-palette relative flex min-h-[100dvh] w-full items-center justify-center bg-slate-50 dark:bg-slate-950 p-3 sm:p-6 text-slate-900 dark:text-slate-100 selection:bg-primary-500/20 selection:text-primary-800 dark:selection:text-primary-200">
       {/* Main Authentication Card */}
       <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-lg sm:rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 ring-1 ring-slate-900/5 dark:ring-white/5 lg:grid lg:grid-cols-[1.05fr_1fr]">
         {/* Left Institutional Brand Panel (Visible on Desktop/Tablet Landscape) */}
@@ -651,8 +655,12 @@ export const LoginScreen: React.FC<Props> = ({
             {/* Institution Header */}
             <div className="flex items-center gap-3">
               <div className="min-w-0">
-                <h2 className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">Shared Inventory Workspace</h2>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">For all four companies</p>
+                <h2 className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                  Shared Inventory Workspace
+                </h2>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                  For all four companies
+                </p>
                 <div className="mt-4 flex items-center gap-2.5">
                   {LOGIN_LOGOS.map((facility) => (
                     <img
@@ -677,7 +685,8 @@ export const LoginScreen: React.FC<Props> = ({
                 One inventory system across four companies
               </h1>
               <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Room-by-room property tracking, real-time condition audits, and official custody reports across all four companies.
+                Room-by-room property tracking, real-time condition audits, and
+                official custody reports across all four companies.
               </p>
             </div>
 
@@ -713,8 +722,12 @@ export const LoginScreen: React.FC<Props> = ({
           {/* Mobile-only Branding Header */}
           <div className="mb-4 flex items-center gap-3 lg:hidden">
             <div className="min-w-0">
-              <p className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white truncate">Shared Inventory Workspace</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">For all four companies</p>
+              <p className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                Shared Inventory Workspace
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                For all four companies
+              </p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {LOGIN_LOGOS.map((facility) => (
                   <img
@@ -870,7 +883,7 @@ export const LoginScreen: React.FC<Props> = ({
                   {/* Separate Role Portal Selector */}
                   <div>
                     <span className={labelBase}>Select Portal</span>
-                    <div className="grid grid-cols-3 gap-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-1">
                       {(
                         [
                           { id: "admin", label: "Property Custodian" },
@@ -1075,7 +1088,8 @@ export const LoginScreen: React.FC<Props> = ({
                             return "staff";
                           }
                           if (!adminExists) return "admin";
-                          return currentRole === "instructor" || currentRole === "staff"
+                          return currentRole === "instructor" ||
+                            currentRole === "staff"
                             ? currentRole
                             : "staff";
                         });
@@ -1104,7 +1118,11 @@ export const LoginScreen: React.FC<Props> = ({
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <div className={`grid ${adminExists ? "grid-cols-2" : "grid-cols-3"} gap-1.5`}>
+                        <div
+                          className={`grid grid-cols-1 ${
+                            adminExists ? "sm:grid-cols-2" : "sm:grid-cols-3"
+                          } gap-1.5`}
+                        >
                           {(
                             [
                               {
@@ -1436,8 +1454,8 @@ export const LoginScreen: React.FC<Props> = ({
                         <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                           {hasReadPolicy ? (
                             <>
-                              I confirm that I am authorized personnel of a participating company and
-                              agree to the{" "}
+                              I confirm that I am authorized personnel of a
+                              participating company and agree to the{" "}
                               <button
                                 type="button"
                                 onClick={() => {

@@ -94,14 +94,14 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
             </div>
 
             <div
-              className="animate-enter flex items-center gap-2"
+              className="animate-enter w-full lg:w-auto flex items-center gap-2"
               style={{ animationDelay: "40ms" }}
             >
               {onOpenBarcodeScanner && (
                 <button
                   type="button"
                   onClick={onOpenBarcodeScanner}
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 shadow-sm transition-all hover:bg-amber-100/80 dark:hover:bg-amber-950/50 sm:px-4 sm:py-2.5 sm:text-sm"
+                  className="flex-1 sm:flex-none flex cursor-pointer items-center justify-center gap-2 rounded-md border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 shadow-sm transition-all hover:bg-amber-100/80 dark:hover:bg-amber-950/50 sm:px-4 sm:py-2.5 sm:text-sm"
                 >
                   <QrCode size={16} /> Scan QR Code
                 </button>
@@ -109,7 +109,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
               <button
                 id="tour-add-item-overview"
                 onClick={() => onAddItem()}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-md bg-primary-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-primary-600/20 transition-all hover:bg-primary-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.98] sm:px-4 sm:py-2.5 sm:text-sm"
+                className="flex-1 sm:flex-none flex cursor-pointer items-center justify-center gap-2 rounded-md bg-primary-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-primary-600/20 transition-all hover:bg-primary-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.98] sm:px-4 sm:py-2.5 sm:text-sm"
               >
                 <Plus size={16} /> Add item
               </button>
@@ -139,7 +139,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                 Rooms
               </h3>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-                Click View on any room to see its items.
+                Select a room to see its items.
               </p>
             </div>
 
@@ -190,7 +190,8 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                       return (
                         <div
                           key={room.id}
-                          className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                          onClick={() => onSelectRoom(room.id)}
+                          className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 cursor-pointer"
                         >
                           <div>
                             <div className="mb-3 flex items-start justify-between gap-2">
@@ -208,8 +209,8 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                               </div>
                             </div>
 
-                            <div className="mb-3 grid grid-cols-2 gap-2">
-                              <div className="flex flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200/80 bg-slate-50/90 py-3 px-2 text-center dark:border-slate-800 dark:bg-slate-800/80 shadow-sm">
+                            <div className="mb-3 grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800/80 pt-3">
+                              <div className="flex flex-col items-center justify-center overflow-hidden px-2 py-1 text-center">
                                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                                   Items
                                 </p>
@@ -226,7 +227,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                                   {counts.unique.toLocaleString()}
                                 </p>
                               </div>
-                              <div className="flex flex-col items-center justify-center overflow-hidden rounded-lg border border-slate-200/80 bg-slate-50/90 py-3 px-2 text-center dark:border-slate-800 dark:bg-slate-800/80 shadow-sm">
+                              <div className="flex flex-col items-center justify-center overflow-hidden px-2 py-1 text-center">
                                 <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                                   Units
                                 </p>
@@ -271,14 +272,16 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                                 )}
                               </div>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
-                                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                              <span className="inline-flex items-center rounded-md border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400">
                                 Operational
                               </span>
                             )}
                             <button
                               type="button"
-                              onClick={() => onSelectRoom(room.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectRoom(room.id);
+                              }}
                               className="cursor-pointer text-xs font-bold text-slate-700 transition-colors hover:text-primary-700 hover:underline focus:outline-none focus-visible:underline dark:text-slate-300 dark:hover:text-primary-400"
                               title={`View ${room.name} items`}
                               aria-label={`View ${room.name} items`}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  buildQrPayload,
   findItemByBarcode,
   generateBatchBarcode,
   generateEquipmentBarcode,
@@ -15,6 +16,10 @@ describe("QR Code & Batch Tracking Utilities", () => {
 
     expect(eq).toMatch(/^KM100-EQ-[A-Z0-9]+$/);
     expect(batch).toMatch(/^KM100-BCH-[A-Z0-9]+$/);
+
+    const unique = generateEquipmentBarcode("Oscilloscope", [eq]);
+    expect(unique).not.toBe(eq);
+    expect(buildQrPayload(eq)).toBe(eq);
   });
 
   it("generates valid QR SVG markup and PNG Data URL", async () => {

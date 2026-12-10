@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import { generateQrDataUrl } from "../utils/barcode";
+import { escapeHtml, printHtmlViaIframe } from "../utils/htmlSafety";
 
 interface Props {
   code: string;
@@ -30,7 +31,7 @@ export const BarcodePreview: React.FC<Props> = ({
       return;
     }
     let active = true;
-    generateQrDataUrl(cleanCode, 180)
+    generateQrDataUrl(cleanCode, 180, { deepLink: true })
       .then((url) => {
         if (active) setQrDataUrl(url);
       })
@@ -52,13 +53,19 @@ export const BarcodePreview: React.FC<Props> = ({
 
   const handlePrintLabel = () => {
     if (!qrDataUrl) return;
-    const win = window.open("", "_blank", "width=400,height=300");
-    if (!win) return;
 
-    win.document.write(`<!doctype html>
+    const safeCode = escapeHtml(cleanCode);
+    const safeFacility = escapeHtml(
+      facilityName?.trim() || "KM100 Skills & Training Center",
+    );
+    const safeItemName = escapeHtml(itemName || "Inventory Asset");
+    const safeBatchQty = escapeHtml(String(batchQuantity ?? ""));
+    const safeBatchCode = escapeHtml(batchCode || "");
+
+    const html = `<!doctype html>
 <html>
 <head>
-  <title>KM100 QR Label - ${cleanCode}</title>
+  <title>KM100 QR Label - ${safeCode}</title>
   <style>
     @page { size: 2in 1in; margin: 0; }
     * { box-sizing: border-box; }
@@ -160,26 +167,24 @@ export const BarcodePreview: React.FC<Props> = ({
 </head>
 <body>
   <div class="label">
-    <img class="qr-img" src="${qrDataUrl}" alt="QR Code ${cleanCode}" />
+    <img class="qr-img" src="${qrDataUrl}" alt="QR Code ${safeCode}" />
     <div class="info">
-      <div class="org">${facilityName?.trim() || "KM100 Skills & Training Center"}</div>
-      <div class="name">${itemName || "Inventory Asset"}</div>
-      <div class="code">${cleanCode}</div>
+      <div class="org">${safeFacility}</div>
+      <div class="name">${safeItemName}</div>
+      <div class="code">${safeCode}</div>
       ${
         hasBatchQty || (isBatch && batchCode)
           ? `<div class="meta-row">${
-              hasBatchQty
-                ? `<span class="qty">QTY: ${batchQuantity}</span>`
-                : ""
-            }${isBatch && batchCode ? `<span class="lot">LOT: ${batchCode}</span>` : ""}</div>`
+              hasBatchQty ? `<span class="qty">QTY: ${safeBatchQty}</span>` : ""
+            }${isBatch && batchCode ? `<span class="lot">LOT: ${safeBatchCode}</span>` : ""}</div>`
           : ""
       }
     </div>
   </div>
-  <script>window.onload = function() { window.print(); };</script>
 </body>
-</html>`);
-    win.document.close();
+</html>`;
+
+    printHtmlViaIframe(html);
   };
 
   return (

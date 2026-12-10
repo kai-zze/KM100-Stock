@@ -60,7 +60,10 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
           className="text-slate-500 dark:text-slate-400 shrink-0"
         />
         <span className="truncate">Columns</span>
-        <ChevronDown size={12} className="text-slate-500 dark:text-slate-400 shrink-0" />
+        <ChevronDown
+          size={12}
+          className="text-slate-500 dark:text-slate-400 shrink-0"
+        />
       </button>
 
       {isOpen && (
@@ -112,7 +115,7 @@ export const ColumnsVisibilityMenu: React.FC<Props> = ({
                     </span>
                   </div>
                   {column.isSystem && (
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0 ml-2">
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0 ml-2">
                       sys
                     </span>
                   )}

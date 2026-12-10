@@ -1,30 +1,91 @@
 import QRCode from "qrcode";
 import { InventoryItem } from "../types/inventory";
 
-/**
- * Generates a unique equipment QR code ID (per unit/asset).
- */
-export function generateEquipmentBarcode(seed?: string): string {
+const CODE_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function randomCodeChars(length: number): string {
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    const bytes = new Uint8Array(length);
+    crypto.getRandomValues(bytes);
+    return Array.from(
+      bytes,
+      (b) => CODE_ALPHABET[b % CODE_ALPHABET.length],
+    ).join("");
+  }
+  let out = "";
+  while (out.length < length) {
+    out += Math.random().toString(36).slice(2).toUpperCase();
+  }
+  return out.replace(/[^A-Z0-9]/g, "").slice(0, length);
+}
+
+function generateUniqueCode(
+  prefix: string,
+  seed?: string,
+  existingCodes?: Iterable<string>,
+): string {
+  const existing = existingCodes
+    ? new Set(
+        Array.from(existingCodes, (c) => (c || "").trim().toUpperCase()).filter(
+          Boolean,
+        ),
+      )
+    : null;
+
   const cleanSeed = (seed || "")
     .replace(/[^A-Za-z0-9]/g, "")
     .toUpperCase()
     .slice(-4);
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  const suffix = cleanSeed ? `${cleanSeed}${rand.slice(0, 2)}` : rand;
-  return `KM100-EQ-${suffix}`;
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const rand = randomCodeChars(cleanSeed ? 4 : 6);
+    const candidate = `${prefix}-${cleanSeed}${rand}`;
+    if (!existing || !existing.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `${prefix}-${randomCodeChars(8)}`;
 }
 
 /**
- * Generates a batch QR code ID for small consumable/bulk items.
+ * Generates a collision-resistant equipment QR code ID (per unit/asset).
  */
-export function generateBatchBarcode(seed?: string): string {
-  const cleanSeed = (seed || "")
-    .replace(/[^A-Za-z0-9]/g, "")
-    .toUpperCase()
-    .slice(-4);
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-  const suffix = cleanSeed ? `${cleanSeed}${rand.slice(0, 2)}` : rand;
-  return `KM100-BCH-${suffix}`;
+export function generateEquipmentBarcode(
+  seed?: string,
+  existingCodes?: Iterable<string>,
+): string {
+  return generateUniqueCode("KM100-EQ", seed, existingCodes);
+}
+
+/**
+ * Generates a collision-resistant batch QR code ID for small consumable/bulk items.
+ */
+export function generateBatchBarcode(
+  seed?: string,
+  existingCodes?: Iterable<string>,
+): string {
+  return generateUniqueCode("KM100-BCH", seed, existingCodes);
+}
+
+/**
+ * Builds the QR payload string. When `deepLink` is enabled in an HTTP(S)
+ * browser context, encodes a `?qr=` URL so native phone cameras can open
+ * the item directly while remaining compatible with `findItemByBarcode`.
+ */
+export function buildQrPayload(
+  code: string,
+  options?: { deepLink?: boolean },
+): string {
+  const clean = code.trim() || "KM100";
+  if (
+    options?.deepLink &&
+    typeof window !== "undefined" &&
+    window.location?.origin &&
+    window.location.protocol.startsWith("http")
+  ) {
+    return `${window.location.origin}/?qr=${encodeURIComponent(clean)}`;
+  }
+  return clean;
 }
 
 /**
@@ -33,15 +94,16 @@ export function generateBatchBarcode(seed?: string): string {
 export async function generateQrSvgMarkup(
   text: string,
   width: number = 140,
+  options?: { deepLink?: boolean },
 ): Promise<string> {
-  const clean = text.trim() || "KM100";
-  return QRCode.toString(clean, {
+  const payload = buildQrPayload(text, options);
+  return QRCode.toString(payload, {
     type: "svg",
     width,
     margin: 1,
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: "Q",
     color: {
-      dark: "#0f172a",
+      dark: "#000000",
       light: "#ffffff",
     },
   });
@@ -53,14 +115,15 @@ export async function generateQrSvgMarkup(
 export async function generateQrDataUrl(
   text: string,
   width: number = 180,
+  options?: { deepLink?: boolean },
 ): Promise<string> {
-  const clean = text.trim() || "KM100";
-  return QRCode.toDataURL(clean, {
+  const payload = buildQrPayload(text, options);
+  return QRCode.toDataURL(payload, {
     width,
     margin: 1,
-    errorCorrectionLevel: "M",
+    errorCorrectionLevel: "Q",
     color: {
-      dark: "#0f172a",
+      dark: "#000000",
       light: "#ffffff",
     },
   });

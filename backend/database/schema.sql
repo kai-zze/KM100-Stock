@@ -198,13 +198,20 @@ DROP POLICY IF EXISTS "Allow admin write columns" ON public.columns_schema;
 CREATE POLICY "Allow admin write columns" ON public.columns_schema
     FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Inventory Items: Authenticated personnel can read, add, and update items
+-- Inventory Items: Authenticated personnel can read, add, and update; admin-only delete
 DROP POLICY IF EXISTS "Allow authenticated read items" ON public.inventory_items;
 CREATE POLICY "Allow authenticated read items" ON public.inventory_items
     FOR SELECT TO authenticated USING (true);
 DROP POLICY IF EXISTS "Allow authenticated write items" ON public.inventory_items;
-CREATE POLICY "Allow authenticated write items" ON public.inventory_items
-    FOR ALL TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow authenticated insert items" ON public.inventory_items;
+CREATE POLICY "Allow authenticated insert items" ON public.inventory_items
+    FOR INSERT TO authenticated WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow authenticated update items" ON public.inventory_items;
+CREATE POLICY "Allow authenticated update items" ON public.inventory_items
+    FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow admin delete items" ON public.inventory_items;
+CREATE POLICY "Allow admin delete items" ON public.inventory_items
+    FOR DELETE TO authenticated USING (public.is_admin());
 
 -- 6. Real-Time Subscription Publication
 ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles, public.facilities, public.rooms, public.columns_schema, public.inventory_items;

@@ -70,23 +70,20 @@ function PhaseStatusPill({
 }) {
   if (status === "completed") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+      <span className="inline-flex items-center rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
         Completed
       </span>
     );
   }
   if (status === "in_progress") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-caution-200 dark:border-caution-800 bg-caution-50 dark:bg-caution-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-caution-700 dark:text-caution-300">
-        <span className="h-1.5 w-1.5 rounded-full bg-caution-500" />
+      <span className="inline-flex items-center rounded-full border border-caution-200 dark:border-caution-800 bg-caution-50 dark:bg-caution-950/50 px-2.5 py-0.5 text-[11px] font-semibold text-caution-700 dark:text-caution-300">
         In Progress
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+    <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
       Scheduled
     </span>
   );
@@ -113,6 +110,18 @@ export const AuditCenter: React.FC<Props> = ({
   const [deletingSession, setDeletingSession] = useState<AuditSession | null>(
     null,
   );
+
+  React.useEffect(() => {
+    if (!deletingSession) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setDeletingSession(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [deletingSession]);
 
   // Active conduct/review state
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -422,17 +431,12 @@ export const AuditCenter: React.FC<Props> = ({
                 </p>
               </div>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${
+                className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold tabular-nums ${
                   varianceCount === 0
                     ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
                     : "border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300"
                 }`}
               >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    varianceCount === 0 ? "bg-emerald-500" : "bg-rose-500"
-                  }`}
-                />
                 {varianceCount === 0
                   ? "No variances detected"
                   : `${varianceCount} item ${varianceCount === 1 ? "variance" : "variances"}`}
@@ -507,14 +511,18 @@ export const AuditCenter: React.FC<Props> = ({
                         {v.preStatus ? (
                           <ConditionBadge condition={v.preStatus} />
                         ) : (
-                          <span className="text-slate-500 dark:text-slate-400">—</span>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            —
+                          </span>
                         )}
                       </td>
                       <td className="px-4 py-3">
                         {v.postStatus ? (
                           <ConditionBadge condition={v.postStatus} />
                         ) : (
-                          <span className="text-slate-500 dark:text-slate-400">—</span>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            —
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -560,8 +568,8 @@ export const AuditCenter: React.FC<Props> = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <div className="relative w-full sm:w-56">
                   <Search
                     size={14}
                     className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
@@ -571,7 +579,7 @@ export const AuditCenter: React.FC<Props> = ({
                     value={entrySearch}
                     onChange={(e) => setEntrySearch(e.target.value)}
                     placeholder="Filter audit items..."
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-1.5 pl-8 pr-3 text-xs text-slate-900 dark:text-white focus:border-primary-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-1.5 pl-8 pr-3 text-xs text-slate-900 dark:text-white focus:border-primary-500 focus:outline-none"
                   />
                 </div>
 
@@ -619,8 +627,11 @@ export const AuditCenter: React.FC<Props> = ({
             )}
 
             {/* Audit Checklist Table */}
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:hidden">
+              Swipe table horizontally to enter counts &amp; notes &rarr;
+            </p>
             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <table className="w-full min-w-[640px] text-left border-collapse text-xs sm:text-sm">
                 <thead className="sticky top-0 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur z-10 border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300">

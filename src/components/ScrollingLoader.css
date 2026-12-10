@@ -210,8 +210,8 @@
   background-color: var(--accent-color);
   border-radius: 0.05em;
   transform: translateX(-90%);
-  animation: km100-scrolling-loader-wobble 2s
-    cubic-bezier(0.5, 0.8, 0.5, 0.2) infinite;
+  animation: km100-scrolling-loader-wobble 2s cubic-bezier(0.5, 0.8, 0.5, 0.2)
+    infinite;
 }
 
 @keyframes km100-scrolling-loader-wobble {

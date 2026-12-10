@@ -38,6 +38,22 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  main,
+  aside,
+  [class*="overflow-y-auto"] {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html,
+    main,
+    aside,
+    [class*="overflow-y-auto"] {
+      scroll-behavior: auto;
+    }
+  }
+
   @media (min-width: 640px) {
     html {
       font-size: 16px;

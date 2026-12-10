@@ -249,7 +249,7 @@ export const AppShellSkeleton: React.FC = () => {
     <div
       role="status"
       aria-label="Loading KM100 Inventory System..."
-      className="flex h-screen flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100"
+      className="flex h-[100dvh] flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100"
     >
       {/* Header Skeleton */}
       <header className="flex h-14 sm:h-16 items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 sm:px-6 shrink-0">

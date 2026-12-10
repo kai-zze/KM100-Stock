@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Camera,
   QrCode,
+  RefreshCw,
   Search,
   X,
 } from "lucide-react";
@@ -45,12 +46,17 @@ export const BarcodeScanModal: React.FC<Props> = ({
   const [scanInput, setScanInput] = useState("");
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [hasTorch, setHasTorch] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const lastScanAtRef = useRef<number>(0);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -65,7 +71,21 @@ export const BarcodeScanModal: React.FC<Props> = ({
       videoRef.current.srcObject = null;
     }
     setIsCameraActive(false);
+    setHasTorch(false);
+    setTorchOn(false);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -81,7 +101,7 @@ export const BarcodeScanModal: React.FC<Props> = ({
     };
   }, [isOpen, stopCamera]);
 
-  const startCamera = async () => {
+  const startCamera = async (overrideDeviceId?: string | null) => {
     setCameraError(null);
     if (
       typeof navigator === "undefined" ||
@@ -94,13 +114,54 @@ export const BarcodeScanModal: React.FC<Props> = ({
       return;
     }
 
+    stopCamera();
+
     try {
+      const targetDeviceId =
+        overrideDeviceId !== undefined ? overrideDeviceId : selectedDeviceId;
+      const videoConstraints: MediaTrackConstraints = targetDeviceId
+        ? { deviceId: { exact: targetDeviceId } }
+        : { facingMode: { ideal: "environment" } };
+
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
+        video: videoConstraints,
         audio: false,
       });
       streamRef.current = stream;
       setIsCameraActive(true);
+
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        const settings = videoTrack.getSettings?.();
+        if (settings?.deviceId) {
+          setSelectedDeviceId(settings.deviceId);
+        }
+        const capabilities = videoTrack.getCapabilities?.() as
+          (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+        setHasTorch(Boolean(capabilities?.torch));
+      }
+
+      if (navigator.mediaDevices.enumerateDevices) {
+        navigator.mediaDevices
+          .enumerateDevices()
+          .then((devices) => {
+            setCameras(devices.filter((d) => d.kind === "videoinput"));
+          })
+          .catch(() => {});
+      }
+
+      const BarcodeDetectorCtor = (
+        window as unknown as {
+          BarcodeDetector?: new (opts: { formats: string[] }) => {
+            detect: (
+              source: HTMLVideoElement | HTMLCanvasElement,
+            ) => Promise<Array<{ rawValue?: string }>>;
+          };
+        }
+      ).BarcodeDetector;
+      const nativeDetector = BarcodeDetectorCtor
+        ? new BarcodeDetectorCtor({ formats: ["qr_code"] })
+        : null;
 
       // Wait a tick for <video> to mount
       requestAnimationFrame(() => {
@@ -109,16 +170,50 @@ export const BarcodeScanModal: React.FC<Props> = ({
         video.srcObject = stream;
         video.play().catch(() => {});
 
-        const scanFrame = () => {
+        const handleDecoded = (raw: string) => {
+          const trimmed = raw.trim();
+          if (!trimmed) return false;
+          try {
+            navigator.vibrate?.(50);
+          } catch {
+            // Haptics unsupported
+          }
+          setScanInput(trimmed);
+          stopCamera();
+          return true;
+        };
+
+        const scanFrame = async () => {
           if (!streamRef.current || !videoRef.current) return;
+          const now = performance.now();
+          if (now - lastScanAtRef.current < 80) {
+            rafRef.current = requestAnimationFrame(scanFrame);
+            return;
+          }
+          lastScanAtRef.current = now;
+
           const v = videoRef.current;
           if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth > 0) {
+            if (nativeDetector) {
+              try {
+                const results = await nativeDetector.detect(v);
+                const match = results.find((r) => r.rawValue?.trim());
+                if (match?.rawValue && handleDecoded(match.rawValue)) {
+                  return;
+                }
+              } catch {
+                // Fall back to jsQR below if native detector fails on a frame
+              }
+            }
+
             if (!canvasRef.current) {
               canvasRef.current = document.createElement("canvas");
             }
             const canvas = canvasRef.current;
-            canvas.width = v.videoWidth;
-            canvas.height = v.videoHeight;
+            const maxDim = 640;
+            const scale = v.videoWidth > maxDim ? maxDim / v.videoWidth : 1;
+            canvas.width = Math.round(v.videoWidth * scale);
+            canvas.height = Math.round(v.videoHeight * scale);
             const ctx = canvas.getContext("2d", { willReadFrequently: true });
             if (ctx) {
               ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
@@ -132,11 +227,9 @@ export const BarcodeScanModal: React.FC<Props> = ({
                 imageData.data,
                 imageData.width,
                 imageData.height,
-                { inversionAttempts: "dontInvert" },
+                { inversionAttempts: "attemptBoth" },
               );
-              if (decoded && decoded.data) {
-                setScanInput(decoded.data.trim());
-                stopCamera();
+              if (decoded?.data && handleDecoded(decoded.data)) {
                 return;
               }
             }
@@ -153,6 +246,32 @@ export const BarcodeScanModal: React.FC<Props> = ({
           ? "Camera permission was denied. Allow camera access or type/paste the QR code below."
           : "Unable to access camera. Check device permissions or enter the QR code manually.",
       );
+    }
+  };
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    const nextTorch = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: nextTorch } as MediaTrackConstraintSet],
+      });
+      setTorchOn(nextTorch);
+    } catch {
+      // Torch constraint rejected by device
+    }
+  };
+
+  const switchCamera = () => {
+    if (cameras.length < 2) return;
+    const currentIndex = cameras.findIndex(
+      (c) => c.deviceId === selectedDeviceId,
+    );
+    const nextDevice = cameras[(currentIndex + 1) % cameras.length];
+    if (nextDevice) {
+      setSelectedDeviceId(nextDevice.deviceId);
+      startCamera(nextDevice.deviceId);
     }
   };
 
@@ -174,12 +293,12 @@ export const BarcodeScanModal: React.FC<Props> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-0 sm:p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="barcode-scan-title"
     >
-      <div className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+      <div className="w-full h-[100dvh] sm:h-auto sm:max-w-lg sm:max-h-[92vh] flex flex-col rounded-none sm:rounded-2xl border-0 sm:border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-400">
@@ -258,11 +377,59 @@ export const BarcodeScanModal: React.FC<Props> = ({
                 playsInline
                 muted
                 autoPlay
-                className="w-full h-56 object-cover"
+                className="w-full h-72 sm:h-56 object-cover"
               />
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="h-36 w-36 rounded-2xl border-2 border-primary-400/90 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]" />
               </div>
+              {(hasTorch || cameras.length > 1) && (
+                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                  {hasTorch && (
+                    <button
+                      type="button"
+                      onClick={toggleTorch}
+                      aria-label={
+                        torchOn ? "Turn off flashlight" : "Turn on flashlight"
+                      }
+                      title={
+                        torchOn ? "Turn off flashlight" : "Turn on flashlight"
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur cursor-pointer transition-colors ${
+                        torchOn
+                          ? "bg-amber-500 text-slate-950"
+                          : "bg-slate-900/75 text-white hover:bg-slate-900"
+                      }`}
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                      <span>{torchOn ? "Light On" : "Light"}</span>
+                    </button>
+                  )}
+                  {cameras.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={switchCamera}
+                      aria-label="Switch camera"
+                      title="Switch camera"
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900/75 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur hover:bg-slate-900 cursor-pointer transition-colors"
+                    >
+                      <RefreshCw size={13} />
+                      <span>Switch</span>
+                    </button>
+                  )}
+                </div>
+              )}
               <p className="absolute bottom-2 inset-x-0 text-center text-[11px] font-semibold text-white/90">
                 Point camera at an equipment or batch QR sticker
               </p>
@@ -346,7 +513,7 @@ export const BarcodeScanModal: React.FC<Props> = ({
                   an equipment or batch QR code.
                 </p>
               ) : (
-                <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="max-h-[42dvh] sm:max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
                   {barcodedItems.slice(0, 8).map((it) => (
                     <button
                       key={it.id}

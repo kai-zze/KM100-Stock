@@ -236,9 +236,15 @@ export const ImportPreviewModal: React.FC<Props> = ({
                   )}
                 </div>
                 {showColumnMapping ? (
-                  <ChevronUp size={15} className="text-slate-500 dark:text-slate-400" />
+                  <ChevronUp
+                    size={15}
+                    className="text-slate-500 dark:text-slate-400"
+                  />
                 ) : (
-                  <ChevronDown size={15} className="text-slate-500 dark:text-slate-400" />
+                  <ChevronDown
+                    size={15}
+                    className="text-slate-500 dark:text-slate-400"
+                  />
                 )}
               </button>
 

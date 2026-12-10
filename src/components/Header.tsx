@@ -4,11 +4,14 @@ import {
   FileSpreadsheet,
   Sliders,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   Building,
   Printer,
   Download,
   LogOut,
+  Menu,
   Shield,
   User,
 } from "lucide-react";
@@ -23,59 +26,6 @@ import {
   getFacilityLogo,
 } from "../types/inventory";
 import { getRoleDisplayLabel } from "../utils/auth";
-
-// ── Sidebar / Panel Icons (Lucide-standard SVG) ──────────────────────
-const PanelLeftCloseIcon = ({
-  size = 18,
-  className = "",
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <rect width="18" height="18" x="3" y="3" rx="2" />
-    <path d="M9 3v18" />
-    <path d="m16 15-3-3 3-3" />
-  </svg>
-);
-
-const PanelLeftOpenIcon = ({
-  size = 18,
-  className = "",
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-    aria-hidden="true"
-  >
-    <rect width="18" height="18" x="3" y="3" rx="2" />
-    <path d="M9 3v18" />
-    <path d="m14 9 3 3-3 3" />
-  </svg>
-);
 
 // ── Brand logo (company/facility logo with initials fallback) ─────────
 const FacilityBrandLogo: React.FC<{ facility: Facility | null }> = ({
@@ -242,16 +192,13 @@ export const Header: React.FC<Props> = ({
                   ? "Expand sidebar (Ctrl+B)"
                   : "Collapse sidebar (Ctrl+B)"
               }
-              className={`p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer shrink-0 ${
-                isSidebarCollapsed
-                  ? "bg-primary-100 text-primary-800 dark:bg-primary-950/60 dark:text-primary-300 ring-1 ring-primary-300/80 shadow-xs"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }`}
+              className="p-1.5 sm:p-2 rounded-xl bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer shrink-0"
             >
+              <Menu size={18} className="md:hidden" />
               {isSidebarCollapsed ? (
-                <PanelLeftOpenIcon size={18} />
+                <ChevronRight size={18} className="hidden md:block" />
               ) : (
-                <PanelLeftCloseIcon size={18} />
+                <ChevronLeft size={18} className="hidden md:block" />
               )}
             </button>
           )}
@@ -307,7 +254,10 @@ export const Header: React.FC<Props> = ({
                   className="text-emerald-700 dark:text-emerald-400"
                 />
                 <span className="hidden sm:inline">Export</span>
-                <ChevronDown size={12} className="text-slate-500 dark:text-slate-400" />
+                <ChevronDown
+                  size={12}
+                  className="text-slate-500 dark:text-slate-400"
+                />
               </button>
 
               {isExportDropdownOpen && (
@@ -320,9 +270,9 @@ export const Header: React.FC<Props> = ({
                   <div
                     role="menu"
                     aria-label="Spreadsheet export options"
-                    className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-sm mx-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/5 dark:ring-white/5 p-1.5 z-50 animate-modal text-xs"
+                    className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 max-w-sm max-h-[calc(100dvh-5rem)] overflow-y-auto mx-auto bg-white dark:bg-slate-900 rounded-2xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/90 dark:border-slate-800 ring-1 ring-slate-900/5 dark:ring-white/5 p-1.5 z-50 animate-modal text-xs"
                   >
-                    <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
+                    <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
                       Export Options
                     </div>
 
@@ -342,7 +292,7 @@ export const Header: React.FC<Props> = ({
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                           Master Inventory Workbook
-                          <span className="text-[10px] font-bold text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 px-1 rounded">
+                          <span className="text-[11px] font-bold text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 px-1 rounded">
                             .xlsx
                           </span>
                         </div>
@@ -371,7 +321,7 @@ export const Header: React.FC<Props> = ({
                           {selectedRoomId === "ALL"
                             ? "Current View Catalog"
                             : `${currentRoom?.name || "Current Room"} Only`}
-                          <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1 rounded">
+                          <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1 rounded">
                             .xlsx
                           </span>
                         </div>
@@ -399,7 +349,7 @@ export const Header: React.FC<Props> = ({
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                             Export Current View CSV
-                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1 rounded">
+                            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1 rounded">
                               .csv
                             </span>
                           </div>
@@ -427,7 +377,7 @@ export const Header: React.FC<Props> = ({
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                             Download Import Template
-                            <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 rounded">
+                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1 rounded">
                               .xlsx
                             </span>
                           </div>
@@ -438,7 +388,39 @@ export const Header: React.FC<Props> = ({
                       </button>
                     )}
 
+                    {/* Mobile Print Option */}
+                    <button
+                      onClick={() => {
+                        setIsExportDropdownOpen(false);
+                        window.dispatchEvent(new Event("beforeprint"));
+                        setTimeout(() => {
+                          window.print();
+                        }, 50);
+                      }}
+                      role="menuitem"
+                      className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer sm:hidden mt-0.5 border-t border-slate-100 dark:border-slate-800 pt-2"
+                    >
+                      <Printer
+                        size={15}
+                        className="text-slate-600 dark:text-slate-300 shrink-0 mt-0.5"
+                      />
+                      <div>
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          Print Inventory Sheet
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Official physical audit sign-off sheet
+                        </div>
+                      </div>
+                    </button>
+
                     {/* Mobile Admin Options: Import & Schema */}
+                    {currentUser?.role === "admin" &&
+                      (onTriggerUploadExcel || supportsBorrowing) && (
+                        <div className="sm:hidden px-2.5 pt-2 pb-1 mt-1 border-t border-slate-100 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Admin &amp; Schema
+                        </div>
+                      )}
                     {onTriggerUploadExcel && currentUser?.role === "admin" && (
                       <button
                         onClick={() => {
@@ -446,7 +428,7 @@ export const Header: React.FC<Props> = ({
                           onTriggerUploadExcel();
                         }}
                         role="menuitem"
-                        className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer sm:hidden border-t border-slate-100 dark:border-slate-800 mt-1 pt-1.5"
+                        className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer sm:hidden"
                       >
                         <FileSpreadsheet
                           size={15}
@@ -455,7 +437,7 @@ export const Header: React.FC<Props> = ({
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                             Import Spreadsheet
-                            <span className="text-[10px] font-bold text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 px-1 rounded">
+                            <span className="text-[11px] font-bold text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/60 px-1 rounded">
                               .xlsx / .csv
                             </span>
                           </div>
@@ -482,7 +464,7 @@ export const Header: React.FC<Props> = ({
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                             Customize Columns (Schema)
-                            <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1 rounded">
+                            <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1 rounded">
                               Admin
                             </span>
                           </div>
@@ -505,7 +487,7 @@ export const Header: React.FC<Props> = ({
                   window.print();
                 }, 50);
               }}
-              className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors shrink-0 cursor-pointer"
+              className="hidden sm:flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors shrink-0 cursor-pointer"
               title="Print Official Physical Inventory Sheet (Letter/A4)"
               aria-label="Print Official Physical Inventory Sheet"
             >
@@ -533,7 +515,7 @@ export const Header: React.FC<Props> = ({
               </button>
 
               {isNotifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-50 overflow-hidden">
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-3">
                     <div>
                       <p className="text-xs font-heading font-bold text-slate-900 dark:text-white">

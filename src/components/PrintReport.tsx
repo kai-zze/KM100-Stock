@@ -180,8 +180,14 @@ export const PrintReport: React.FC<Props> = ({
             Doc. Ref.: <strong className="text-black">{docRef}</strong>
           </div>
           <div>
-            Catalog Items: <strong className="text-black">{totalItems.toLocaleString()}</strong>
-            &middot; Total Units: <strong className="text-black">{totalUnits.toLocaleString()}</strong>
+            Catalog Items:{" "}
+            <strong className="text-black">
+              {totalItems.toLocaleString()}
+            </strong>
+            &middot; Total Units:{" "}
+            <strong className="text-black">
+              {totalUnits.toLocaleString()}
+            </strong>
           </div>
         </div>
       </div>
@@ -315,11 +321,10 @@ export const PrintReport: React.FC<Props> = ({
       {/* ── Legal & Compliance Footer ───────────────────────────────── */}
       <footer className="mt-5 text-center text-[8px] text-gray-600 break-inside-avoid">
         <p>
-          Company record: {institutionName}. Unauthorized reproduction or alteration is prohibited.
+          Company record: {institutionName}. Unauthorized reproduction or
+          alteration is prohibited.
         </p>
-        <p>
-          Inventory Management System &mdash; {auditDate}
-        </p>
+        <p>Inventory Management System &mdash; {auditDate}</p>
       </footer>
     </div>
   );

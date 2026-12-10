@@ -56,7 +56,7 @@ export const MobileNav: React.FC<Props> = React.memo(
     onEditFacility,
     totalItemsCount,
     roomItemCounts,
-    roomAttentionCounts = {},
+    roomAttentionCounts: _roomAttentionCounts,
     onSelectRoom,
     onAddRoom,
     onEditRoom,
@@ -123,7 +123,9 @@ export const MobileNav: React.FC<Props> = React.memo(
         : DEFAULT_FACILITIES;
       const availableFacilities = canSwitchFacilities
         ? allFacilities
-        : allFacilities.filter((facility) => facility.id === effectiveFacilityId);
+        : allFacilities.filter(
+            (facility) => facility.id === effectiveFacilityId,
+          );
       const term = facilitySearch.trim().toLowerCase();
       if (!term) return availableFacilities;
       return availableFacilities.filter(
@@ -149,13 +151,6 @@ export const MobileNav: React.FC<Props> = React.memo(
         unique: 0,
         totalQty: 0,
       };
-      const attention = roomAttentionCounts[room.id] || 0;
-      const dotTone =
-        attention > 0
-          ? "bg-rose-500"
-          : counts.unique > 0
-            ? "bg-emerald-500"
-            : "bg-slate-300 dark:bg-slate-600";
 
       return (
         <div
@@ -174,7 +169,6 @@ export const MobileNav: React.FC<Props> = React.memo(
             className="flex min-w-0 flex-1 items-center gap-2 text-left py-1 cursor-pointer"
             title={`Open ${room.name}`}
           >
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotTone}`} />
             <span className="truncate">{room.name}</span>
           </button>
 
@@ -298,7 +292,9 @@ export const MobileNav: React.FC<Props> = React.memo(
                     ? "border-primary-500/80 ring-2 ring-primary-500/20 bg-primary-50/40 dark:bg-primary-950/20"
                     : `border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 ${canSwitchFacilities ? "hover:bg-slate-100 dark:hover:bg-slate-800" : ""}`
                 }`}
-                aria-expanded={canSwitchFacilities ? isFacilityDropdownOpen : undefined}
+                aria-expanded={
+                  canSwitchFacilities ? isFacilityDropdownOpen : undefined
+                }
                 aria-haspopup={canSwitchFacilities ? "listbox" : undefined}
               >
                 <div className="min-w-0 flex-1">
@@ -368,39 +364,43 @@ export const MobileNav: React.FC<Props> = React.memo(
 
                   <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 max-h-48">
                     {/* All Facilities Option */}
-                    {canSwitchFacilities && <button
-                      type="button"
-                      onClick={() => {
-                        onSelectFacility("ALL");
-                        setIsFacilityDropdownOpen(false);
-                        setFacilitySearch("");
-                      }}
-                      className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                        selectedFacilityId === "ALL"
-                          ? "bg-primary-50/80 dark:bg-primary-950/40 text-primary-900 dark:text-primary-200 font-bold"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs">All Facilities</p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                          Enterprise Master Scope
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0 pl-1">
-                        <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
-                          {rooms.length} rooms
-                        </span>
-                        {selectedFacilityId === "ALL" && (
-                          <Check
-                            size={14}
-                            className="text-primary-700 dark:text-primary-400"
-                          />
-                        )}
-                      </div>
-                    </button>}
+                    {canSwitchFacilities && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectFacility("ALL");
+                          setIsFacilityDropdownOpen(false);
+                          setFacilitySearch("");
+                        }}
+                        className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                          selectedFacilityId === "ALL"
+                            ? "bg-primary-50/80 dark:bg-primary-950/40 text-primary-900 dark:text-primary-200 font-bold"
+                            : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium"
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs">All Facilities</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                            Enterprise Master Scope
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 pl-1">
+                          <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                            {rooms.length} rooms
+                          </span>
+                          {selectedFacilityId === "ALL" && (
+                            <Check
+                              size={14}
+                              className="text-primary-700 dark:text-primary-400"
+                            />
+                          )}
+                        </div>
+                      </button>
+                    )}
 
-                    {canSwitchFacilities && <div className="my-1 border-t border-slate-100 dark:border-slate-800" />}
+                    {canSwitchFacilities && (
+                      <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                    )}
 
                     {filteredFacilities.map((fac) => {
                       const isSelected = effectiveFacilityId === fac.id;

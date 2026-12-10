@@ -209,7 +209,8 @@ export const InventoryTable: React.FC<Props> = ({
       {/* Mobile Horizontal Scroll Indicator Banner */}
       <div className="sm:hidden px-3 py-1.5 bg-primary-50/70 dark:bg-primary-950/30 text-[11px] text-primary-800 dark:text-primary-300 flex items-center justify-between border-b border-primary-100 dark:border-primary-900/40 select-none">
         <span className="font-medium flex items-center gap-1.5">
-          <span>No value</span> Swipe horizontally to view all columns &amp; actions
+          <span>No value</span> Swipe horizontally to view all columns &amp;
+          actions
         </span>
         <span className="font-bold text-primary-700 dark:text-primary-400">
           ({items.length.toLocaleString()} items)
@@ -395,8 +396,13 @@ export const InventoryTable: React.FC<Props> = ({
                               aria-label={`Decrease quantity for ${item.name}`}
                               className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 transition-colors disabled:opacity-40 font-bold select-none text-xs sm:text-sm cursor-pointer disabled:cursor-not-allowed"
                               disabled={numVal <= 0}
-                              title="Decrease quantity by 1">
-                              <Minus size={14} strokeWidth={2.5} aria-hidden="true" />
+                              title="Decrease quantity by 1"
+                            >
+                              <Minus
+                                size={14}
+                                strokeWidth={2.5}
+                                aria-hidden="true"
+                              />
                             </button>
 
                             <QuantityInput
@@ -416,8 +422,13 @@ export const InventoryTable: React.FC<Props> = ({
                               onClick={() => onQuantityChange(item.id, 1)}
                               aria-label={`Increase quantity for ${item.name}`}
                               className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors font-bold select-none text-xs sm:text-sm cursor-pointer"
-                              title="Increase quantity by 1">
-                              <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
+                              title="Increase quantity by 1"
+                            >
+                              <Plus
+                                size={14}
+                                strokeWidth={2.5}
+                                aria-hidden="true"
+                              />
                             </button>
                           </div>
                         </td>
@@ -523,7 +534,8 @@ export const InventoryTable: React.FC<Props> = ({
                   colSpan={spacerColumnCount}
                   className="border-0 p-0"
                   style={{
-                    height: (items.length - visibleRange.end) * VIRTUAL_ROW_HEIGHT,
+                    height:
+                      (items.length - visibleRange.end) * VIRTUAL_ROW_HEIGHT,
                   }}
                 />
               </tr>

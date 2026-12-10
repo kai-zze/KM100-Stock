@@ -73,7 +73,7 @@ export const BulkActionBar: React.FC<Props> = React.memo(
                 e.target.value = "";
                 if (val) onMove(val);
               }}
-              className="bg-transparent dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer max-w-[140px] sm:max-w-none truncate"
+              className="bg-transparent dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer max-w-[140px] sm:max-w-none truncate"
             >
               <option value="">Choose Room...</option>
               {rooms.map((r) => (
@@ -100,7 +100,7 @@ export const BulkActionBar: React.FC<Props> = React.memo(
                 e.target.value = "";
                 if (val) onSetStatus(val);
               }}
-              className="bg-transparent dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+              className="bg-transparent dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer"
             >
               <option value="">Set Status...</option>
               {STATUS_OPTIONS.map((status) => (

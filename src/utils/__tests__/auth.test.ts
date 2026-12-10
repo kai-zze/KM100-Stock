@@ -75,7 +75,7 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
       expect(getStoredUser()?.email).toBe("msantos@km100.edu.ph");
     });
 
-    it("allows open registration without a passkey", async () => {
+    it("rejects staff registration without a passkey", async () => {
       const randomUser = await registerAccount({
         fullName: "Random Stranger",
         email: "random@gmail.com",
@@ -83,35 +83,36 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
         role: "staff",
       });
 
-      expect(randomUser.success).toBe(true);
-      expect(randomUser.user?.role).toBe("staff");
-      expect(randomUser.user?.fullName).toBe("Random Stranger");
-      expect(getStoredUser()?.email).toBe("random@gmail.com");
+      expect(randomUser.success).toBe(false);
+      expect(randomUser.error).toContain("Invalid Staff passkey");
+      expect(getStoredUser()).toBeNull();
     });
 
-    it("allows admin registration without a passkey", async () => {
-      // Non-members can register as Custodian/Admin without an authorization passkey
+    it("rejects admin registration without a passkey", async () => {
       const adminReg = await registerAccount({
-        fullName: "New Custodian",
+        fullName: "Unauthorized Custodian",
         email: "custodian@km100.edu.ph",
         password: "Password123",
         role: "admin",
       });
-      expect(adminReg.success).toBe(true);
-      expect(adminReg.user?.role).toBe("admin");
-      expect(adminReg.user?.fullName).toBe("New Custodian");
+      expect(adminReg.success).toBe(false);
+      expect(adminReg.error).toContain("Invalid Custodian passkey");
+      expect(getStoredUser()).toBeNull();
     });
 
-    it("prevents duplicate registration of institutional demo accounts", async () => {
-      const demoDup = await registerAccount({
-        fullName: "Demo Admin Attempt",
-        email: "admin@km100.edu.ph",
+    it("stores PBKDF2-derived password hashes instead of plain SHA-256", async () => {
+      const reg = await registerAccount({
+        fullName: "PBKDF2 User",
+        email: "pbkdf2@km100.edu.ph",
         password: "Password123",
-        role: "admin",
-        passkey: "KM100-ADMIN-2026",
+        role: "staff",
+        passkey: "KM100-STAFF-2026",
       });
-      expect(demoDup.success).toBe(false);
-      expect(demoDup.error).toContain("already exists");
+      expect(reg.success).toBe(true);
+      const stored = JSON.parse(
+        localStorage.getItem("km100_registered_accounts_v1") || "[]",
+      );
+      expect(stored[0]?.passwordHash).toMatch(/^pbkdf2\$[0-9a-f]{64}$/);
     });
 
     it("blocks second admin registration once a Custodian already exists and directs to Staff", async () => {
@@ -201,20 +202,32 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
       expect(loginRes.user?.fullName).toBe("Juan Dela Cruz");
     });
 
-    it("allows instant direct login using authorized institutional passkey", async () => {
-      const passkeyLogin = await loginWithCredentials(
-        "staff@km100.edu.ph",
+    it("blocks logging into a registered account using an institutional passkey instead of its password", async () => {
+      await registerAccount({
+        fullName: "Juan Dela Cruz",
+        email: "jdelacruz@km100.edu.ph",
+        password: "MySecretPassword123",
+        role: "staff",
+        passkey: "KM100-STAFF-2026",
+      });
+      localStorage.removeItem("km100_auth_user_v1");
+
+      const passkeyAttempt = await loginWithCredentials(
+        "jdelacruz@km100.edu.ph",
         "KM100-STAFF-2026",
       );
-      expect(passkeyLogin.success).toBe(true);
-      expect(passkeyLogin.user?.role).toBe("staff");
+      expect(passkeyAttempt.success).toBe(false);
+      expect(getStoredUser()).toBeNull();
     });
 
-    it("authenticates 1-click evaluation demo accounts", async () => {
-      const adminDemo = DEMO_STAFF_ACCOUNTS[0];
-      const res = await loginWithCredentials(adminDemo.email, adminDemo.pass);
-      expect(res.success).toBe(true);
-      expect(res.user?.role).toBe("admin");
+    it("blocks direct passkey login for unregistered emails including admin-named emails", async () => {
+      const passkeyLogin = await loginWithCredentials(
+        "attacker-admin@km100.edu.ph",
+        "KM100-2026",
+      );
+      expect(passkeyLogin.success).toBe(false);
+      expect(passkeyLogin.error).toContain("Access denied");
+      expect(getStoredUser()).toBeNull();
     });
 
     it("handles sign out correctly", async () => {
@@ -325,16 +338,12 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
         staffPasskey: "CUSTOM-STAFF-XYZ",
         instructorPasskey: "CUSTOM-INSTRUCTOR-XYZ",
       });
-      expect(getInstitutionalPasskeys().staffPasskey).toBe(
-        "CUSTOM-STAFF-XYZ",
-      );
+      expect(getInstitutionalPasskeys().staffPasskey).toBe("CUSTOM-STAFF-XYZ");
 
       const defaults = resetInstitutionalPasskeys();
       expect(defaults.staffPasskey).toBe("KM100-STAFF-2026");
       expect(defaults.instructorPasskey).toBe("KM100-INSTRUCTOR-2026");
-      expect(getInstitutionalPasskeys().staffPasskey).toBe(
-        "KM100-STAFF-2026",
-      );
+      expect(getInstitutionalPasskeys().staffPasskey).toBe("KM100-STAFF-2026");
     });
   });
 });

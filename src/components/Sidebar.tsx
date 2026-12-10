@@ -59,7 +59,7 @@ export const Sidebar: React.FC<Props> = React.memo(
     onEditRoom,
     onDeleteRoom,
     totalItemsCount,
-    roomItemCounts: _roomItemCounts,
+    roomItemCounts,
     roomAttentionCounts: _roomAttentionCounts,
     pendingAuditsCount = 0,
     pendingBorrowCount = 0,
@@ -105,7 +105,9 @@ export const Sidebar: React.FC<Props> = React.memo(
         : DEFAULT_FACILITIES;
       const availableFacilities = canSwitchFacilities
         ? allFacilities
-        : allFacilities.filter((facility) => facility.id === effectiveFacilityId);
+        : allFacilities.filter(
+            (facility) => facility.id === effectiveFacilityId,
+          );
       const term = facilitySearch.trim().toLowerCase();
       if (!term) return availableFacilities;
       return availableFacilities.filter(
@@ -147,6 +149,7 @@ export const Sidebar: React.FC<Props> = React.memo(
 
     const renderRoomRow = (room: Room) => {
       const isSelected = selectedRoomId === room.id;
+      const itemCount = roomItemCounts[room.id]?.unique || 0;
       return (
         <div
           key={room.id}
@@ -173,6 +176,16 @@ export const Sidebar: React.FC<Props> = React.memo(
           </button>
 
           <div className="flex shrink-0 items-center gap-1 pr-2">
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums group-hover:hidden group-focus-within:hidden ${
+                isSelected
+                  ? "bg-primary-100/80 text-primary-800 dark:bg-primary-900/50 dark:text-primary-200"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+              title={`${itemCount.toLocaleString()} ${itemCount === 1 ? "item" : "items"}`}
+            >
+              {itemCount.toLocaleString()}
+            </span>
             <div className="hidden items-center gap-0.5 group-hover:flex group-focus-within:flex">
               <button
                 onClick={(event) => {
@@ -252,7 +265,9 @@ export const Sidebar: React.FC<Props> = React.memo(
                     ? "border-primary-500/80 ring-2 ring-primary-500/20 bg-primary-50/40 dark:bg-primary-950/20"
                     : `border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 ${canSwitchFacilities ? "hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700" : ""}`
                 }`}
-                aria-expanded={canSwitchFacilities ? isFacilityDropdownOpen : undefined}
+                aria-expanded={
+                  canSwitchFacilities ? isFacilityDropdownOpen : undefined
+                }
                 aria-haspopup={canSwitchFacilities ? "listbox" : undefined}
               >
                 <div className="min-w-0 flex-1">
@@ -325,39 +340,43 @@ export const Sidebar: React.FC<Props> = React.memo(
                   {/* Facilities List */}
                   <div className="flex-1 overflow-y-auto p-1.5 space-y-0.5 max-h-56">
                     {/* All Facilities Option */}
-                    {canSwitchFacilities && <button
-                      type="button"
-                      onClick={() => {
-                        onSelectFacility("ALL");
-                        setIsFacilityDropdownOpen(false);
-                        setFacilitySearch("");
-                      }}
-                      className={`w-full flex items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
-                        selectedFacilityId === "ALL"
-                          ? "bg-primary-50/80 dark:bg-primary-950/40 text-primary-900 dark:text-primary-200 font-bold"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs">All Facilities</p>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                          Enterprise Master Scope
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0 pl-1">
-                        <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
-                          {rooms.length} rooms
-                        </span>
-                        {selectedFacilityId === "ALL" && (
-                          <Check
-                            size={14}
-                            className="text-primary-700 dark:text-primary-400"
-                          />
-                        )}
-                      </div>
-                    </button>}
+                    {canSwitchFacilities && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectFacility("ALL");
+                          setIsFacilityDropdownOpen(false);
+                          setFacilitySearch("");
+                        }}
+                        className={`w-full flex items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+                          selectedFacilityId === "ALL"
+                            ? "bg-primary-50/80 dark:bg-primary-950/40 text-primary-900 dark:text-primary-200 font-bold"
+                            : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 font-medium"
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs">All Facilities</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                            Enterprise Master Scope
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 pl-1">
+                          <span className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
+                            {rooms.length} rooms
+                          </span>
+                          {selectedFacilityId === "ALL" && (
+                            <Check
+                              size={14}
+                              className="text-primary-700 dark:text-primary-400"
+                            />
+                          )}
+                        </div>
+                      </button>
+                    )}
 
-                    {canSwitchFacilities && <div className="my-1 border-t border-slate-100 dark:border-slate-800" />}
+                    {canSwitchFacilities && (
+                      <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                    )}
 
                     {/* Filtered facilities */}
                     {filteredFacilities.length === 0 ? (
@@ -452,7 +471,7 @@ export const Sidebar: React.FC<Props> = React.memo(
           {/* Executive KPI Stat Cards (Rooms & Items) */}
           <div className="mt-2.5 grid grid-cols-2 gap-2 text-center">
             {/* Rooms Stat Card */}
-            <div className="group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50/70 dark:from-slate-800/90 dark:to-slate-800/40 py-2.5 px-2 transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow shadow-sm">
+            <div className="group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 py-2.5 px-2 transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow shadow-sm">
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                 {selectedFacilityId === "ALL" ? "Total Rooms" : "Rooms"}
               </p>
@@ -469,7 +488,7 @@ export const Sidebar: React.FC<Props> = React.memo(
             </div>
 
             {/* Items Stat Card */}
-            <div className="group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800 bg-gradient-to-b from-white to-slate-50/70 dark:from-slate-800/90 dark:to-slate-800/40 py-2.5 px-2 transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow shadow-sm">
+            <div className="group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 py-2.5 px-2 transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow shadow-sm">
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                 {selectedFacilityId === "ALL" ? "Total Items" : "Items"}
               </p>
@@ -594,10 +613,7 @@ export const Sidebar: React.FC<Props> = React.memo(
                 return (
                   <div key={fac.id} className="pt-3">
                     <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      <span className="flex items-center gap-1.5 truncate">
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary-500 shrink-0" />
-                        <span className="truncate">{fac.name}</span>
-                      </span>
+                      <span className="truncate">{fac.name}</span>
                       <div className="flex items-center gap-1 shrink-0">
                         <span className="text-[10px] font-normal lowercase">
                           {roomsInFac.length}{" "}

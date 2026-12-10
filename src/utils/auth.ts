@@ -62,62 +62,64 @@ function bytesToHex(bytes: Uint8Array): string {
 }
 
 function createSalt(): string {
-  try {
-    const bytes = new Uint8Array(16);
-    crypto.getRandomValues(bytes);
-    return bytesToHex(bytes);
-  } catch {
-    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  if (typeof crypto === "undefined" || !crypto.getRandomValues) {
+    throw new Error(
+      "Secure random number generation (Web Crypto API) is required.",
+    );
   }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
 }
+
+const PBKDF2_ITERATIONS = 100_000;
 
 async function hashPassword(password: string, salt: string): Promise<string> {
-  const value = `${salt}:${password}`;
-  try {
-    if (typeof crypto !== "undefined" && crypto.subtle) {
-      const digest = await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(value),
-      );
-      return bytesToHex(new Uint8Array(digest));
-    }
-  } catch {
-    // Fall through to the deterministic fallback below
+  if (typeof crypto === "undefined" || !crypto.subtle) {
+    throw new Error(
+      "Secure password hashing (Web Crypto SubtleCrypto) requires a secure context (HTTPS or localhost).",
+    );
   }
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16);
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: encoder.encode(salt),
+      iterations: PBKDF2_ITERATIONS,
+      hash: "SHA-256",
+    },
+    keyMaterial,
+    256,
+  );
+  return `pbkdf2$${bytesToHex(new Uint8Array(derivedBits))}`;
 }
 
-// Official pre-configured institutional staff accounts for the training center
+// Legacy SHA-256 verifier for migrating existing local accounts on sign-in
+async function hashPasswordLegacySha256(
+  password: string,
+  salt: string,
+): Promise<string | null> {
+  if (typeof crypto === "undefined" || !crypto.subtle) return null;
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${salt}:${password}`),
+  );
+  return bytesToHex(new Uint8Array(digest));
+}
+
+// Institutional account directory metadata (no embedded plaintext credentials)
 export const DEMO_STAFF_ACCOUNTS: Array<{
   email: string;
-  pass: string;
   role: UserRole;
   name: string;
-}> = [
-  {
-    email: "admin@km100.edu.ph",
-    pass: "km100admin2026",
-    role: "admin",
-    name: "Property Custodian",
-  },
-  {
-    email: "staff@km100.edu.ph",
-    pass: "km100staff2026",
-    role: "staff",
-    name: "Staff",
-  },
-  {
-    email: "instructor@km100.edu.ph",
-    pass: "km100instructor2026",
-    role: "instructor",
-    name: "Training Instructor",
-  },
-];
+}> = [];
 
 export function normalizeUserRole(role: unknown): UserRole {
   if (
@@ -348,6 +350,19 @@ export function updateInstitutionalPasskeys(
     };
   }
 
+  // Best-effort sync to server-side institutional_passkeys table (admin-only RPC)
+  try {
+    Promise.resolve(
+      supabase.rpc("rotate_institutional_passkeys", {
+        p_admin_passkey: adminPasskey,
+        p_staff_passkey: staffPasskey,
+        p_instructor_passkey: instructorPasskey,
+      }),
+    ).catch(() => {});
+  } catch {
+    // Offline or RPC not yet deployed
+  }
+
   return { success: true, passkeys: updated };
 }
 
@@ -359,6 +374,17 @@ export function resetInstitutionalPasskeys(): InstitutionalPasskeys {
     }
   } catch (e) {
     console.error("Failed to reset passkeys", e);
+  }
+  try {
+    Promise.resolve(
+      supabase.rpc("rotate_institutional_passkeys", {
+        p_admin_passkey: defaults.adminPasskey,
+        p_staff_passkey: defaults.staffPasskey,
+        p_instructor_passkey: defaults.instructorPasskey,
+      }),
+    ).catch(() => {});
+  } catch {
+    // Offline or RPC not yet deployed
   }
   return defaults;
 }
@@ -413,9 +439,7 @@ export function isAuthorizedInstructorPasskey(key: string): boolean {
     return true;
   }
   if (hasCustomPasskeys()) return false;
-  return VALID_INSTRUCTOR_PASSKEYS.some(
-    (k) => normalizePasskey(k) === clean,
-  );
+  return VALID_INSTRUCTOR_PASSKEYS.some((k) => normalizePasskey(k) === clean);
 }
 
 export function isAuthorizedAdminPasskey(key: string): boolean {
@@ -599,7 +623,7 @@ export async function registerAccount(input: {
           "A Property Custodian account has already been registered. Additional accounts must be registered as Staff.",
       };
     }
-    if (passkey && !isAuthorizedAdminPasskey(passkey)) {
+    if (!passkey.trim() || !isAuthorizedAdminPasskey(passkey)) {
       return {
         success: false,
         error:
@@ -607,7 +631,7 @@ export async function registerAccount(input: {
       };
     }
   } else if (role === "instructor") {
-    if (passkey && !isAuthorizedInstructorPasskey(passkey)) {
+    if (!passkey.trim() || !isAuthorizedInstructorPasskey(passkey)) {
       return {
         success: false,
         error:
@@ -615,7 +639,7 @@ export async function registerAccount(input: {
       };
     }
   } else {
-    if (passkey && !isAuthorizedStaffPasskey(passkey)) {
+    if (!passkey.trim() || !isAuthorizedStaffPasskey(passkey)) {
       return {
         success: false,
         error:
@@ -624,8 +648,20 @@ export async function registerAccount(input: {
     }
   }
 
-  const salt = createSalt();
-  const passwordHash = await hashPassword(password, salt);
+  let salt: string;
+  let passwordHash: string;
+  try {
+    salt = createSalt();
+    passwordHash = await hashPassword(password, salt);
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Secure browser cryptography is required for registration.",
+    };
+  }
   const account: RegisteredAccount = {
     id: `usr-${role}-${Date.now().toString(36)}`,
     email,
@@ -647,6 +683,7 @@ export async function registerAccount(input: {
           full_name: fullName,
           role,
           facility_id: facilityId,
+          passkey: passkey.trim(),
         },
       },
     });
@@ -709,8 +746,9 @@ export async function loginWithCredentials(
     };
   }
 
-  // 0. Accounts created through the sign-up flow (local-first, hashed password or passkey)
-  const registeredAccount = readRegisteredAccounts().find(
+  // 0. Accounts created through the sign-up flow (local-first, PBKDF2 password verification)
+  const accounts = readRegisteredAccounts();
+  const registeredAccount = accounts.find(
     (account) => account.email === cleanInput,
   );
 
@@ -722,11 +760,45 @@ export async function loginWithCredentials(
       };
     }
 
-    const passwordHash = await hashPassword(cleanPass, registeredAccount.salt);
-    const passMatches = passwordHash === registeredAccount.passwordHash;
-    const passkeyMatches = isAuthorizedPasskey(cleanPass);
+    let passMatches = false;
+    try {
+      if (registeredAccount.passwordHash.startsWith("pbkdf2$")) {
+        const passwordHash = await hashPassword(
+          cleanPass,
+          registeredAccount.salt,
+        );
+        passMatches = passwordHash === registeredAccount.passwordHash;
+      } else {
+        const legacyHash = await hashPasswordLegacySha256(
+          cleanPass,
+          registeredAccount.salt,
+        );
+        passMatches =
+          legacyHash !== null && legacyHash === registeredAccount.passwordHash;
+        // Transparently upgrade legacy SHA-256 hash to PBKDF2 on successful login
+        if (passMatches) {
+          try {
+            const newSalt = createSalt();
+            const newHash = await hashPassword(cleanPass, newSalt);
+            const updated = accounts.map((a) =>
+              a.email === registeredAccount.email
+                ? { ...a, salt: newSalt, passwordHash: newHash }
+                : a,
+            );
+            writeRegisteredAccounts(updated);
+          } catch {
+            // Best-effort upgrade
+          }
+        }
+      }
+    } catch {
+      return {
+        success: false,
+        error: "Secure browser cryptography is required to verify credentials.",
+      };
+    }
 
-    if (!passMatches && !passkeyMatches) {
+    if (!passMatches) {
       return {
         success: false,
         error: "Incorrect email or password. Please try again.",
@@ -750,60 +822,7 @@ export async function loginWithCredentials(
     return { success: true, user: appUser };
   }
 
-  // 1. Direct match with official institutional demo accounts (Instant 0ms, offline-first)
-  const exactMatch = DEMO_STAFF_ACCOUNTS.find(
-    (acc) =>
-      (acc.email.toLowerCase() === cleanInput || acc.role === cleanInput) &&
-      acc.pass === cleanPass,
-  );
-
-  if (exactMatch) {
-    const appUser: AppUser = {
-      id: `usr-${exactMatch.role}-${Date.now().toString(36)}`,
-      email: exactMatch.email,
-      role: exactMatch.role,
-      fullName: exactMatch.name,
-      facilityId: DEFAULT_FACILITY_ID,
-    };
-    setStoredUser(appUser);
-    return { success: true, user: appUser };
-  }
-
-  // 2. Direct Institutional Passkey Authentication (Instant authorized employee entry)
-  if (
-    cleanInput.includes("@") &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanInput)
-  ) {
-    if (isAuthorizedPasskey(cleanPass)) {
-      const isAdminAccount =
-        cleanInput.includes("admin") || cleanInput.includes("custodian");
-      const role: UserRole = isAdminAccount
-        ? "admin"
-        : isAuthorizedInstructorPasskey(cleanPass)
-          ? "instructor"
-          : "staff";
-      const appUser: AppUser = {
-        id: `usr-${role}-${Date.now().toString(36)}`,
-        email: cleanInput,
-        role,
-        facilityId: DEFAULT_FACILITY_ID,
-        fullName:
-          cleanInput
-            .split("@")[0]
-            .replace(/[._-]/g, " ")
-            .replace(/\b\w/g, (c) => c.toUpperCase()) ||
-          (role === "admin"
-            ? "Property Custodian"
-            : role === "instructor"
-              ? "Training Instructor"
-              : "Staff"),
-      };
-      setStoredUser(appUser);
-      return { success: true, user: appUser };
-    }
-  }
-
-  // 3. Fast-timeout Supabase Auth check (with 2.5s maximum timeout to prevent hanging)
+  // 1. Fast-timeout Supabase Auth check (with 2.5s maximum timeout to prevent hanging)
   try {
     const supabaseAuthPromise = supabase.auth.signInWithPassword({
       email: cleanInput,
@@ -832,8 +851,10 @@ export async function loginWithCredentials(
           error: "Student accounts are not permitted to sign in.",
         };
       }
-      let profile: { role?: string | null; facility_id?: string | null } | null =
-        null;
+      let profile: {
+        role?: string | null;
+        facility_id?: string | null;
+      } | null = null;
       try {
         const { data: profileData } = await supabase
           .from("profiles")
@@ -844,17 +865,10 @@ export async function loginWithCredentials(
       } catch {
         // User metadata and local defaults provide an offline fallback.
       }
-      const resolvedRole =
-        profile?.role ||
-        userMeta.role ||
-        (cleanInput.includes("admin") || cleanInput.includes("custodian")
-          ? "admin"
-          : "staff");
+      const resolvedRole = profile?.role || userMeta.role || "staff";
       const role = normalizeUserRole(resolvedRole);
       const facilityId =
-        profile?.facility_id ||
-        userMeta.facility_id ||
-        DEFAULT_FACILITY_ID;
+        profile?.facility_id || userMeta.facility_id || DEFAULT_FACILITY_ID;
 
       const appUser: AppUser = {
         id: data.user.id,
@@ -901,10 +915,17 @@ export async function updateUserProfile(params: {
   const trimmedName = params.fullName?.trim();
   const trimmedPass = params.newPassword?.trim();
 
-  if (trimmedPass && trimmedPass.length < 6) {
+  if (
+    trimmedPass &&
+    (trimmedPass.length < 8 ||
+      !/[a-z]/.test(trimmedPass) ||
+      !/[A-Z]/.test(trimmedPass) ||
+      !/\d/.test(trimmedPass))
+  ) {
     return {
       success: false,
-      error: "Password must be at least 6 characters long",
+      error:
+        "Password must be at least 8 characters and include uppercase, lowercase, and numbers.",
     };
   }
 
@@ -918,10 +939,11 @@ export async function updateUserProfile(params: {
       const { error: authUpdateError } =
         await supabase.auth.updateUser(updatePayload);
       if (authUpdateError) {
-        console.warn(
-          "Supabase auth.updateUser warning:",
-          authUpdateError.message,
-        );
+        const msg = authUpdateError.message || "";
+        const isSessionMissing = /session missing|not logged in/i.test(msg);
+        if (!isSessionMissing) {
+          return { success: false, error: msg };
+        }
       }
 
       if (trimmedName) {
@@ -1010,10 +1032,16 @@ export async function completePasswordRecovery(
   newPassword: string,
 ): Promise<{ success: boolean; user?: AppUser; error?: string }> {
   const cleanPass = (newPassword || "").trim();
-  if (cleanPass.length < 8) {
+  if (
+    cleanPass.length < 8 ||
+    !/[a-z]/.test(cleanPass) ||
+    !/[A-Z]/.test(cleanPass) ||
+    !/\d/.test(cleanPass)
+  ) {
     return {
       success: false,
-      error: "Password must be at least 8 characters long.",
+      error:
+        "Password must be at least 8 characters and include uppercase, lowercase, and numbers.",
     };
   }
 
@@ -1029,21 +1057,32 @@ export async function completePasswordRecovery(
     const user = data.user;
     const userMeta = user?.user_metadata || {};
     const email = user?.email || "staff@km100.edu.ph";
-    const role: UserRole =
-      userMeta.role === "admin" ||
-      userMeta.role === "instructor" ||
-      email.includes("admin") ||
-      email.includes("custodian")
-        ? userMeta.role === "instructor"
-          ? "instructor"
-          : "admin"
-        : "staff";
+
+    let profile: { role?: string | null; facility_id?: string | null } | null =
+      null;
+    if (user?.id) {
+      try {
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("role, facility_id")
+          .eq("id", user.id)
+          .maybeSingle();
+        profile = profileData;
+      } catch {
+        // Fallback to metadata if offline
+      }
+    }
+
+    const role: UserRole = normalizeUserRole(
+      profile?.role || userMeta.role || "staff",
+    );
 
     const appUser: AppUser = {
       id: user?.id || `usr-${role}-${Date.now().toString(36)}`,
       email,
       role,
-      facilityId: userMeta.facility_id || DEFAULT_FACILITY_ID,
+      facilityId:
+        profile?.facility_id || userMeta.facility_id || DEFAULT_FACILITY_ID,
       fullName:
         userMeta.full_name ||
         userMeta.name ||

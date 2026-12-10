@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { InventoryItem, InventoryLogEntry } from "../types/inventory";
 import {
@@ -27,6 +27,8 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
       () => availableYears[0] || new Date().getFullYear(),
     );
     const [activeKey, setActiveKey] = useState<string | null>(null);
+    const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const barRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
     const effectiveYear = availableYears.includes(selectedYear)
       ? selectedYear
@@ -50,8 +52,21 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
         if (found) return found;
       }
       const pastPoints = data.filter((d) => d.isCurrentOrPast);
-      return pastPoints[pastPoints.length - 1] || data[0];
+      const latestStocked = [...pastPoints]
+        .reverse()
+        .find((d) => d.totalQty > 0 || d.itemCount > 0);
+      return latestStocked || pastPoints[pastPoints.length - 1] || data[0];
     }, [data, activeKey]);
+
+    useEffect(() => {
+      const container = scrollContainerRef.current;
+      if (!container || !currentPoint) return;
+      const barEl = barRefs.current[currentPoint.key];
+      if (!barEl) return;
+      const targetLeft =
+        barEl.offsetLeft - container.clientWidth / 2 + barEl.offsetWidth / 2;
+      container.scrollLeft = Math.max(0, targetLeft);
+    }, [granularity, effectiveYear, data.length]);
 
     const currentTotalUnits = useMemo(
       () => items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0),
@@ -69,12 +84,12 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
             <div className="flex items-center gap-2">
               <BarChart3
                 size={17}
-                className="text-primary-700 dark:text-primary-400 shrink-0"
+                className="text-primary-600 dark:text-primary-400 shrink-0"
               />
               <h3 className="font-heading text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">
                 Inventory Stock Trends
               </h3>
-              <span className="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+              <span className="rounded-md border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-950/50 px-2 py-0.5 text-[11px] font-semibold text-primary-800 dark:text-primary-300">
                 {facilityLabel}
               </span>
             </div>
@@ -118,56 +133,58 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
               </button>
             </div>
 
-            {/* Monthly / Yearly Toggle */}
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setGranularity("monthly");
-                  setActiveKey(null);
-                }}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  granularity === "monthly"
-                    ? "bg-primary-700 text-white shadow-sm"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setGranularity("yearly");
-                  setActiveKey(null);
-                }}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  granularity === "yearly"
-                    ? "bg-primary-700 text-white shadow-sm"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                Yearly
-              </button>
-            </div>
+            <div className="flex items-center gap-2">
+              {/* Monthly / Yearly Toggle */}
+              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGranularity("monthly");
+                    setActiveKey(null);
+                  }}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    granularity === "monthly"
+                      ? "bg-primary-700 text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGranularity("yearly");
+                    setActiveKey(null);
+                  }}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    granularity === "yearly"
+                      ? "bg-primary-700 text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Yearly
+                </button>
+              </div>
 
-            {/* Year Filter (Monthly mode) */}
-            {granularity === "monthly" && (
-              <select
-                aria-label="Select chart year"
-                value={effectiveYear}
-                onChange={(e) => {
-                  setSelectedYear(Number(e.target.value));
-                  setActiveKey(null);
-                }}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200 focus:border-primary-500 focus:outline-none cursor-pointer"
-              >
-                {availableYears.map((yr) => (
-                  <option key={yr} value={yr}>
-                    {yr}
-                  </option>
-                ))}
-              </select>
-            )}
+              {/* Year Filter (Monthly mode) */}
+              {granularity === "monthly" && (
+                <select
+                  aria-label="Select chart year"
+                  value={effectiveYear}
+                  onChange={(e) => {
+                    setSelectedYear(Number(e.target.value));
+                    setActiveKey(null);
+                  }}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200 focus:border-primary-500 focus:outline-none cursor-pointer"
+                >
+                  {availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           </div>
         </div>
 
@@ -201,15 +218,16 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
               )}
             </div>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="sm:hidden">Swipe chart &rarr; &bull; </span>
               Hover or tap any bar for details
             </span>
           </div>
         )}
 
         {/* Responsive Bar Graph */}
-        <div className="mt-4 overflow-x-auto pb-1">
+        <div ref={scrollContainerRef} className="mt-4 overflow-x-auto pb-1">
           <div
-            className={`relative flex items-end gap-2 sm:gap-3 h-48 pt-6 px-1 border-b border-slate-200 dark:border-slate-800 ${
+            className={`relative flex items-end gap-2 sm:gap-3 h-48 pt-6 pl-1 pr-3 border-b border-slate-200 dark:border-slate-800 ${
               granularity === "monthly" ? "min-w-[520px]" : "min-w-[260px]"
             }`}
           >
@@ -242,11 +260,14 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
               return (
                 <button
                   key={point.key}
+                  ref={(el) => {
+                    barRefs.current[point.key] = el;
+                  }}
                   type="button"
                   onMouseEnter={() => setActiveKey(point.key)}
                   onFocus={() => setActiveKey(point.key)}
                   onClick={() => setActiveKey(point.key)}
-                  className="group relative z-10 flex flex-1 flex-col items-center justify-end h-full focus:outline-none cursor-pointer"
+                  className="group relative z-10 flex flex-1 flex-col items-center justify-end h-full rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer"
                   aria-label={`${point.label}: ${value.toLocaleString()} ${
                     metric === "totalQty" ? "units" : "items"
                   }`}
@@ -272,8 +293,8 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
                         !point.isCurrentOrPast
                           ? "bg-slate-100 dark:bg-slate-800/40 h-1"
                           : isSelected
-                            ? "bg-primary-700 dark:bg-primary-500"
-                            : "bg-primary-600/80 dark:bg-primary-600/75 group-hover:bg-primary-700 dark:group-hover:bg-primary-500"
+                            ? "bg-primary-700 dark:bg-primary-400"
+                            : "bg-primary-600/80 dark:bg-primary-500/80 group-hover:bg-primary-700 dark:group-hover:bg-primary-400"
                       }`}
                     />
                   </div>
@@ -284,7 +305,7 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
 
           {/* X-Axis Labels */}
           <div
-            className={`flex items-center gap-2 sm:gap-3 px-1 pt-2 ${
+            className={`flex items-center gap-2 sm:gap-3 pl-1 pr-3 pt-2 ${
               granularity === "monthly" ? "min-w-[520px]" : "min-w-[260px]"
             }`}
           >

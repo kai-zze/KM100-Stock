@@ -11,6 +11,7 @@ import {
   generateEquipmentBarcode,
   generateQrDataUrl,
 } from "./barcode";
+import { escapeHtml, printHtmlViaIframe } from "./htmlSafety";
 
 export type QrSheetPaperSize = "letter" | "a4" | "legal" | "a5";
 
@@ -64,14 +65,6 @@ export const PAPER_LAYOUT_PRESETS: Record<QrSheetPaperSize, PaperLayoutPreset> =
     },
   };
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 /**
  * Generates QR codes for any untagged items in `selectedItems`,
  * opens a print-ready sheet that adapts label columns/rows to the selected paper size
@@ -90,13 +83,16 @@ export async function printQrLabelsSheet(
   const newlyTagged: InventoryItem[] = [];
   const now = new Date().toISOString();
 
+  const existingCodes = new Set<string>();
   const prepared = await Promise.all(
     selectedItems.map(async (item) => {
       let code = (item.barcode || item.batchCode || "").trim();
+      if (code) existingCodes.add(code.toUpperCase());
       if (!code) {
         code = item.isBatch
-          ? generateBatchBarcode(item.name)
-          : generateEquipmentBarcode(item.name);
+          ? generateBatchBarcode(item.name, existingCodes)
+          : generateEquipmentBarcode(item.name, existingCodes);
+        existingCodes.add(code.toUpperCase());
         newlyTagged.push({
           ...item,
           barcode: code,
@@ -107,7 +103,7 @@ export async function printQrLabelsSheet(
       const roomObj = roomMap.get(item.roomId);
       const fac = getFacility(roomObj?.facility || item.facility, facilities);
       const facilityName = getFacilityPrintName(fac);
-      const qrDataUrl = await generateQrDataUrl(code, 180);
+      const qrDataUrl = await generateQrDataUrl(code, 180, { deepLink: true });
 
       return {
         code,
@@ -120,9 +116,6 @@ export async function printQrLabelsSheet(
       };
     }),
   );
-
-  const win = window.open("", "_blank", "width=960,height=760");
-  if (!win) return newlyTagged;
 
   const initialPreset = PAPER_LAYOUT_PRESETS[defaultPaper];
 
@@ -154,7 +147,7 @@ export async function printQrLabelsSheet(
     })
     .join("\n");
 
-  win.document.write(`<!doctype html>
+  const html = `<!doctype html>
 <html>
 <head>
   <title>Inventory QR Labels Sheet (${prepared.length} labels)</title>
@@ -267,12 +260,10 @@ export async function printQrLabelsSheet(
   <div id="sheet-grid" class="sheet">
     ${labelsHtml}
   </div>
-  <script>
-    window.onload = function() { window.print(); };
-  </script>
 </body>
-</html>`);
-  win.document.close();
+</html>`;
+
+  printHtmlViaIframe(html);
 
   return newlyTagged;
 }
