@@ -538,7 +538,7 @@ export const Sidebar: React.FC<Props> = React.memo(
             onClick={() => onSelectRoom("ALL")}
             className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer ${
               selectedRoomId === "ALL"
-                ? "bg-primary-700 text-white shadow-sm shadow-primary-600/20"
+                ? "bg-primary-700 text-white shadow-sm"
                 : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
             }`}
           >
@@ -554,7 +554,7 @@ export const Sidebar: React.FC<Props> = React.memo(
             onClick={() => onSelectRoom("AUDITS")}
             className={`mt-1 flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer ${
               selectedRoomId === "AUDITS"
-                ? "bg-primary-700 text-white shadow-sm shadow-primary-600/20"
+                ? "bg-primary-700 text-white shadow-sm"
                 : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
             }`}
           >
@@ -580,7 +580,7 @@ export const Sidebar: React.FC<Props> = React.memo(
               onClick={() => onSelectRoom("BORROWING")}
               className={`mt-1 flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer ${
                 selectedRoomId === "BORROWING"
-                  ? "bg-primary-700 text-white shadow-sm shadow-primary-600/20"
+                  ? "bg-primary-700 text-white shadow-sm"
                   : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >

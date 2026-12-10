@@ -109,7 +109,7 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
               <button
                 id="tour-add-item-overview"
                 onClick={() => onAddItem()}
-                className="flex-1 sm:flex-none flex cursor-pointer items-center justify-center gap-2 rounded-md bg-primary-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-primary-600/20 transition-all hover:bg-primary-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.98] sm:px-4 sm:py-2.5 sm:text-sm"
+                className="flex-1 sm:flex-none flex cursor-pointer items-center justify-center gap-2 rounded-md bg-primary-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-primary-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.98] sm:px-4 sm:py-2.5 sm:text-sm"
               >
                 <Plus size={16} /> Add item
               </button>

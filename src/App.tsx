@@ -126,7 +126,6 @@ import {
   Plus,
   AlertTriangle,
   Check,
-  Sparkles,
   PackageX,
   Package,
   Layers,
@@ -2350,7 +2349,7 @@ export function App() {
                           setEditingItem(null);
                           setIsItemModalOpen(true);
                         }}
-                        className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm shadow-primary-600/20 transition-all active:scale-[0.98] cursor-pointer"
+                        className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer"
                       >
                         <Plus size={16} /> Add item
                       </button>
@@ -3079,7 +3078,7 @@ export function App() {
             (toast.type === "success" ? (
               <Check size={18} />
             ) : (
-              <Sparkles size={18} />
+              <AlertTriangle size={18} />
             ))}
           <span className="text-sm font-medium">{toast.message}</span>
         </div>

@@ -59,13 +59,16 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
     }, [data, activeKey]);
 
     useEffect(() => {
-      const container = scrollContainerRef.current;
-      if (!container || !currentPoint) return;
-      const barEl = barRefs.current[currentPoint.key];
-      if (!barEl) return;
-      const targetLeft =
-        barEl.offsetLeft - container.clientWidth / 2 + barEl.offsetWidth / 2;
-      container.scrollLeft = Math.max(0, targetLeft);
+      const rafId = requestAnimationFrame(() => {
+        const container = scrollContainerRef.current;
+        if (!container || !currentPoint) return;
+        const barEl = barRefs.current[currentPoint.key];
+        if (!barEl) return;
+        const targetLeft =
+          barEl.offsetLeft - container.clientWidth / 2 + barEl.offsetWidth / 2;
+        container.scrollLeft = Math.max(0, targetLeft);
+      });
+      return () => cancelAnimationFrame(rafId);
     }, [granularity, effectiveYear, data.length]);
 
     const currentTotalUnits = useMemo(

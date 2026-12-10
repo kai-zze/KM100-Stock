@@ -428,7 +428,7 @@ export const ImportPreviewModal: React.FC<Props> = ({
               type="button"
               disabled={analysis.totalItems === 0}
               onClick={onImportDirect}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold bg-primary-700 hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-md shadow-primary-700/25 transition-all active:scale-[0.98] cursor-pointer"
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-xs font-bold bg-primary-700 hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-sm transition-all active:scale-[0.98] cursor-pointer"
             >
               <Plus size={16} />
               <span>

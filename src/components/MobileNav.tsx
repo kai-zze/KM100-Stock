@@ -651,7 +651,7 @@ export const MobileNav: React.FC<Props> = React.memo(
           <div className="border-t border-slate-200 dark:border-slate-800 p-3">
             <button
               onClick={onAddRoom}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-primary-600/20 transition-all hover:bg-primary-800 active:scale-[0.98] cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-primary-800 active:scale-[0.98] cursor-pointer"
             >
               <Plus size={14} /> Add new room
             </button>
