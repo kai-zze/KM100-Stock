@@ -3,20 +3,16 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Building,
   Check,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
   Eye,
   EyeOff,
-  FileSpreadsheet,
   Key,
   KeyRound,
   Lock,
   Mail,
-  Package,
-  Shield,
   ShieldCheck,
   User,
   UserPlus,
@@ -51,33 +47,6 @@ interface Props {
 
 type AuthMode = "signin" | "signup" | "forgot" | "reset";
 
-const FEATURES = [
-  {
-    icon: Package,
-    title: "Real-Time Equipment Register",
-    detail:
-      "Monitor active stock, working conditions, and remarks with instant cloud synchronization.",
-  },
-  {
-    icon: Building,
-    title: "Workshop & Facility Mapping",
-    detail:
-      "Organize machinery, tools, and computer units room-by-room with fast facility switching.",
-  },
-  {
-    icon: FileSpreadsheet,
-    title: "Official Audit & Excel Reports",
-    detail:
-      "Generate institutional multi-sheet workbooks and printable physical custody sign-off sheets.",
-  },
-  {
-    icon: Shield,
-    title: "Role-Based Custodian Governance",
-    detail:
-      "Passkey-authorized schema controls for Custodians and fast auditing tools for Staff.",
-  },
-];
-
 const LOGIN_LOGO_ORDER = [
   "fac-km100-stc",
   "fac-knoah-mari",
@@ -88,6 +57,13 @@ const LOGIN_LOGO_ORDER = [
 const LOGIN_LOGOS: Facility[] = LOGIN_LOGO_ORDER.map((id) =>
   DEFAULT_FACILITIES.find((facility) => facility.id === id),
 ).filter((facility): facility is Facility => Boolean(facility));
+
+const MEMBER_BADGE_LABELS: Record<string, string | null> = {
+  "fac-km100-stc": "STC",
+  "fac-petc": "PETC",
+  "fac-knoah-mari": null,
+  "fac-red-goose": null,
+};
 
 const SIGNUP_COMPANIES = [
   { id: "fac-km100-stc", label: "KM100 Skills and Training Center, Inc." },
@@ -126,10 +102,6 @@ export const LoginScreen: React.FC<Props> = ({
   const [adminExists, setAdminExists] = useState<boolean>(() =>
     hasLocalAdminAccount(),
   );
-  // Selected Sign-In Portal indicator ("admin" | "instructor" | "staff")
-  const [signInPortal, setSignInPortal] = useState<
-    "admin" | "instructor" | "staff"
-  >("staff");
   const [facilityId, setFacilityId] = useState(DEFAULT_FACILITY_ID);
   const isKm100Company = facilityId === DEFAULT_FACILITY_ID;
 
@@ -370,6 +342,9 @@ export const LoginScreen: React.FC<Props> = ({
   };
 
   const switchMode = (next: AuthMode) => {
+    if (next === "signup" && adminExists) {
+      return;
+    }
     if (next === mode) return;
     if (mode === "reset" && next !== "reset") {
       onClearRecovery?.();
@@ -646,196 +621,47 @@ export const LoginScreen: React.FC<Props> = ({
   };
 
   return (
-    <div className="auth-palette relative flex min-h-[100dvh] w-full items-center justify-center bg-slate-50 dark:bg-slate-950 p-3 sm:p-6 text-slate-900 dark:text-slate-100 selection:bg-primary-500/20 selection:text-primary-800 dark:selection:text-primary-200">
-      {/* Main Authentication Card */}
-      <div className="relative z-10 w-full max-w-5xl overflow-hidden rounded-lg sm:rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-900/10 dark:shadow-black/50 ring-1 ring-slate-900/5 dark:ring-white/5 lg:grid lg:grid-cols-[1.05fr_1fr]">
-        {/* Left Institutional Brand Panel (Visible on Desktop/Tablet Landscape) */}
-        <aside className="relative hidden flex-col justify-center overflow-hidden border-r border-orange-100 dark:border-slate-800 bg-orange-50/70 dark:bg-slate-900/70 p-8 lg:p-10 text-slate-900 dark:text-slate-100 lg:flex">
-          <div className="relative">
-            {/* Institution Header */}
-            <div className="flex items-center gap-3">
-              <div className="min-w-0">
-                <h2 className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-                  Shared Inventory Workspace
-                </h2>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                  For all four companies
-                </p>
-                <div className="mt-4 flex items-center gap-2.5">
-                  {LOGIN_LOGOS.map((facility) => (
-                    <img
-                      key={facility.id}
-                      src={facility.logo}
-                      alt={facility.shortName}
-                      title={facility.fullName}
-                      className={
-                        isEmblemLogo(facility.id)
-                          ? "h-12 w-12 shrink-0 object-contain"
-                          : "h-7 w-auto shrink-0 object-contain"
-                      }
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Institutional Hero Copy */}
-            <div className="mt-8 max-w-sm">
-              <h1 className="text-2xl sm:text-[28px] font-heading font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.2] text-balance">
-                One inventory system across four companies
-              </h1>
-              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Room-by-room property tracking, real-time condition audits, and
-                official custody reports across all four companies.
-              </p>
-            </div>
-
-            {/* Feature Highlights */}
-            <ul className="mt-6 space-y-3.5">
-              {FEATURES.map((feature) => {
-                const Icon = feature.icon;
-                return (
-                  <li
-                    key={feature.title}
-                    className="flex items-start gap-3 group"
-                  >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 border border-primary-500/20 text-primary-800 dark:text-primary-300 shadow-sm group-hover:scale-105 transition-transform">
-                      <Icon size={15} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-xs sm:text-sm font-heading font-bold tracking-tight text-slate-900 dark:text-white">
-                        {feature.title}
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                        {feature.detail}
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </aside>
-
-        {/* Right Form Panel */}
-        <section className="p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
-          {/* Mobile-only Branding Header */}
-          <div className="mb-4 flex items-center gap-3 lg:hidden">
-            <div className="min-w-0">
-              <p className="text-sm font-heading font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
-                Shared Inventory Workspace
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                For all four companies
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {LOGIN_LOGOS.map((facility) => (
-                  <img
-                    key={facility.id}
-                    src={facility.logo}
-                    alt={facility.shortName}
-                    title={facility.fullName}
-                    className={
-                      isEmblemLogo(facility.id)
-                        ? "h-9 w-9 shrink-0 object-contain"
-                        : "h-5 w-auto shrink-0 object-contain"
-                    }
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Centered Form Wrapper - Optically balanced with left hero panel on desktop */}
-          <div className="w-full max-w-sm sm:max-w-md mx-auto my-auto lg:my-0 lg:pt-1">
-            {/* Title & Subtitle */}
-            <div className="mb-5">
-              <h2 className="text-xl sm:text-2xl font-heading font-extrabold tracking-tight text-slate-900 dark:text-white">
-                {mode === "signin" && "Sign in to your workspace"}
+    <div className="auth-palette relative flex min-h-[100dvh] w-full flex-col items-center justify-center bg-slate-100/70 dark:bg-slate-950 px-4 py-8 text-slate-900 dark:text-slate-100 selection:bg-primary-500/20 selection:text-primary-800 dark:selection:text-primary-200">
+      {/* Centered Single-Column Authentication Card */}
+      <div className="relative z-10 w-full max-w-[440px] rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-sm">
+        <section className="flex flex-col">
+          <div className="w-full">
+            {/* Centered Title & Subtitle */}
+            <div className="mb-6 text-center">
+              <h1 className="text-xl font-heading font-bold tracking-tight text-slate-900 dark:text-white">
+                {mode === "signin" && "Multi-Company Inventory"}
                 {mode === "signup" &&
                   (adminExists
                     ? "Create Staff Account"
                     : "Create Custodian Account")}
                 {mode === "forgot" && "Reset your password"}
                 {mode === "reset" && "Set a new password"}
-              </h2>
+              </h1>
               <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                 {mode === "signin" &&
-                  "Enter your employee credentials to access the inventory register."}
+                  "Sign in with your work email to open your workspace."}
                 {mode === "signup" &&
                   (adminExists
-                    ? "A Property Custodian account has already been created. Register your authorized Staff account."
-                    : "No registered account detected. Register as the Property Custodian to establish your company inventory access.")}
+                    ? "Register with your authorized institutional passkey."
+                    : "Establish the initial Property Custodian account.")}
                 {mode === "forgot" &&
-                  "Enter your registered employee email to receive a secure Supabase recovery link."}
+                  "Enter your work email to receive a password reset link."}
                 {mode === "reset" &&
-                  "Create a strong, secure password to restore access to your account."}
+                  "Create a strong password to restore access to your account."}
               </p>
             </div>
 
-            {/* Authentication Tabs / Mode Navigation */}
-            {mode === "signin" || mode === "signup" ? (
-              <div
-                role="tablist"
-                aria-label="Authentication mode"
-                className="mb-6 grid grid-cols-2 gap-1 rounded-md border border-slate-200/90 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-800/80 p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "signin"}
-                  aria-controls="signin-panel"
-                  onClick={() => switchMode("signin")}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
-                    mode === "signin"
-                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  <KeyRound
-                    size={13}
-                    className={
-                      mode === "signin"
-                        ? "text-primary-700 dark:text-primary-400"
-                        : "text-slate-500 dark:text-slate-400"
-                    }
-                  />
-                  <span>Sign in</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "signup"}
-                  aria-controls="signup-panel"
-                  onClick={() => switchMode("signup")}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
-                    mode === "signup"
-                      ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  <UserPlus
-                    size={13}
-                    className={
-                      mode === "signup"
-                        ? "text-primary-700 dark:text-primary-400"
-                        : "text-slate-500 dark:text-slate-400"
-                    }
-                  />
-                  <span>Create account</span>
-                </button>
-              </div>
-            ) : (
+            {mode !== "signin" && mode !== "signup" && (
               <div className="mb-5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
                 <button
                   type="button"
                   onClick={() => switchMode("signin")}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-primary-700 dark:hover:text-primary-400 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                 >
                   <ArrowLeft size={14} />
                   <span>Back to Sign In</span>
                 </button>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400 bg-primary-50 dark:bg-primary-950/40 px-2 py-0.5 rounded-md border border-primary-200/60 dark:border-primary-900/40">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
                   {mode === "forgot" ? "Account Recovery" : "New Credentials"}
                 </span>
               </div>
@@ -880,83 +706,47 @@ export const LoginScreen: React.FC<Props> = ({
                   noValidate
                   autoComplete="off"
                 >
-                  {/* Separate Role Portal Selector */}
-                  <div>
-                    <span className={labelBase}>Select Portal</span>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-1">
-                      {(
-                        [
-                          { id: "admin", label: "Property Custodian" },
-                          { id: "instructor", label: "Training Instructor" },
-                          { id: "staff", label: "Staff" },
-                        ] as const
-                      ).map((portal) => (
-                        <button
-                          key={portal.id}
-                          type="button"
-                          onClick={() => setSignInPortal(portal.id)}
-                          className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                            signInPortal === portal.id
-                              ? "bg-primary-700 text-white shadow-sm"
-                              : "text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800"
-                          }`}
-                        >
-                          {portal.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
                   <div>
                     <label htmlFor="signin-email" className={labelBase}>
-                      {signInPortal === "admin"
-                        ? "Custodian Email"
-                        : signInPortal === "instructor"
-                          ? "Instructor Email"
-                          : "Staff Email"}
+                      Work email <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
-                      <Mail
-                        size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-                      />
+                    <div className={inputGroup}>
+                      <span className={inputGroupIcon}>
+                        <Mail size={15} />
+                      </span>
                       <input
                         id="signin-email"
                         name="signin_email"
                         type="email"
                         required
-                        autoComplete="off"
-                        placeholder="Enter your email"
+                        autoComplete="email"
+                        placeholder="Enter your work email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className={`${inputWithIcon} pr-3`}
+                        className={inputGroupField}
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="signin-password"
-                      className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Password
+                    <label htmlFor="signin-password" className={labelBase}>
+                      Password <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
-                      <Lock
-                        size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-                      />
+                    <div className={inputGroup}>
+                      <span className={inputGroupIcon}>
+                        <Lock size={15} />
+                      </span>
                       <input
                         id="signin-password"
                         name="signin_password"
                         type={showPassword ? "text" : "password"}
                         required
-                        autoComplete="new-password"
+                        autoComplete="current-password"
                         data-lpignore="true"
                         placeholder="Enter your password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className={inputWithAction}
+                        className={inputGroupField}
                       />
                       <button
                         type="button"
@@ -965,12 +755,12 @@ export const LoginScreen: React.FC<Props> = ({
                           showPassword ? "Hide password" : "Show password"
                         }
                         aria-pressed={showPassword}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
+                        className={inputGroupAction}
                       >
                         {showPassword ? (
-                          <Eye size={16} />
+                          <Eye size={15} />
                         ) : (
-                          <EyeOff size={16} />
+                          <EyeOff size={15} />
                         )}
                       </button>
                     </div>
@@ -982,21 +772,21 @@ export const LoginScreen: React.FC<Props> = ({
                           type="checkbox"
                           checked={rememberMe}
                           onChange={(e) => setRememberMe(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-primary-700 focus:ring-primary-500/25 dark:bg-slate-800 cursor-pointer"
+                          className="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-primary-600 focus:ring-primary-500/25 dark:bg-slate-800 cursor-pointer"
                         />
                         <span className="font-medium">Remember me</span>
                       </label>
                       <button
                         type="button"
                         onClick={handleForgotPassword}
-                        className="font-semibold text-primary-700 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 cursor-pointer"
+                        className="font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 cursor-pointer"
                       >
                         Forgot password?
                       </button>
                     </div>
                   </div>
 
-                  <div className="pt-4 sm:pt-5">
+                  <div className="pt-2">
                     <button
                       type="submit"
                       disabled={isLoading}
@@ -1009,8 +799,8 @@ export const LoginScreen: React.FC<Props> = ({
                         </>
                       ) : (
                         <>
-                          Sign in to Workspace
-                          <ArrowRight size={16} />
+                          Sign in to workspace
+                          <ArrowRight size={15} />
                         </>
                       )}
                     </button>
@@ -1029,13 +819,12 @@ export const LoginScreen: React.FC<Props> = ({
                 >
                   <div>
                     <label htmlFor="signup-name" className={labelBase}>
-                      Full Name
+                      Full name <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
-                      <User
-                        size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-                      />
+                    <div className={inputGroup}>
+                      <span className={inputGroupIcon}>
+                        <User size={15} />
+                      </span>
                       <input
                         id="signup-name"
                         type="text"
@@ -1044,180 +833,114 @@ export const LoginScreen: React.FC<Props> = ({
                         placeholder="Enter your full name"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className={`${inputWithIcon} pr-3`}
+                        className={inputGroupField}
                       />
                     </div>
                   </div>
 
                   <div>
                     <label htmlFor="signup-email" className={labelBase}>
-                      Employee Email
+                      Work email <span className="text-rose-500">*</span>
                     </label>
-                    <div className="relative">
-                      <Mail
-                        size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-                      />
+                    <div className={inputGroup}>
+                      <span className={inputGroupIcon}>
+                        <Mail size={15} />
+                      </span>
                       <input
                         id="signup-email"
                         type="email"
                         required
                         autoComplete="off"
-                        placeholder="Enter your employee email"
+                        placeholder="Enter your work email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className={`${inputWithIcon} pr-3`}
+                        className={inputGroupField}
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label htmlFor="signup-company" className={labelBase}>
-                      Company
-                    </label>
-                    <select
-                      id="signup-company"
-                      name="company"
-                      required
-                      value={facilityId}
-                      onChange={(event) => {
-                        const nextFacilityId = event.target.value;
-                        setFacilityId(nextFacilityId);
-                        setRole((currentRole) => {
-                          if (nextFacilityId !== DEFAULT_FACILITY_ID) {
-                            return "staff";
-                          }
-                          if (!adminExists) return "admin";
-                          return currentRole === "instructor" ||
-                            currentRole === "staff"
-                            ? currentRole
-                            : "staff";
-                        });
-                      }}
-                      className={inputBase}
-                    >
-                      {SIGNUP_COMPANIES.map((company) => (
-                        <option key={company.id} value={company.id}>
-                          {company.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="signup-company" className={labelBase}>
+                        Company <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        id="signup-company"
+                        name="company"
+                        required
+                        value={facilityId}
+                        onChange={(event) => {
+                          const nextFacilityId = event.target.value;
+                          setFacilityId(nextFacilityId);
+                          setRole((currentRole) => {
+                            if (nextFacilityId !== DEFAULT_FACILITY_ID) {
+                              return "staff";
+                            }
+                            if (!adminExists) return "admin";
+                            return currentRole === "instructor" ||
+                              currentRole === "staff"
+                              ? currentRole
+                              : "staff";
+                          });
+                        }}
+                        className={inputBase}
+                      >
+                        {SIGNUP_COMPANIES.map((company) => (
+                          <option key={company.id} value={company.id}>
+                            {company.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                  {/* Company-specific institutional role selection */}
-                  <div>
-                    <label className={labelBase}>Institutional Role</label>
-                    {!isKm100Company ? (
-                      <div className="flex items-center justify-between rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-xs">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">
-                          Staff
-                        </span>
-                        <span className="text-slate-500 dark:text-slate-400">
-                          Only Staff accounts are available for this company.
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <div
-                          className={`grid grid-cols-1 ${
-                            adminExists ? "sm:grid-cols-2" : "sm:grid-cols-3"
-                          } gap-1.5`}
-                        >
-                          {(
-                            [
-                              {
-                                id: "staff",
-                                label: "Staff",
-                                desc: "Audits & inventory",
-                              },
-                              {
-                                id: "instructor",
-                                label: "Training Instructor",
-                                desc: "Approve borrows",
-                              },
-                              ...(!adminExists
-                                ? [
-                                    {
-                                      id: "admin" as const,
-                                      label: "Property Custodian",
-                                      desc: "Initial setup",
-                                    },
-                                  ]
-                                : []),
-                            ] as const
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setRole(opt.id)}
-                              className={`rounded-md border p-2.5 text-left transition-colors cursor-pointer ${
-                                role === opt.id
-                                  ? "border-primary-600 bg-primary-50/70 dark:bg-primary-950/40"
-                                  : "border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:border-slate-300"
-                              }`}
-                            >
-                              <p
-                                className={`text-xs font-bold leading-tight ${
-                                  role === opt.id
-                                    ? "text-primary-800 dark:text-primary-300"
-                                    : "text-slate-800 dark:text-slate-200"
-                                }`}
-                              >
-                                {opt.label}
-                              </p>
-                              <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
-                                {opt.desc}
-                              </p>
-                            </button>
-                          ))}
-                        </div>
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {adminExists
-                            ? "Select Staff or Training Instructor for KM100."
-                            : "Staff and Training Instructor accounts are available. The first account may also establish the KM100 Property Custodian."}
-                        </p>
-                      </div>
-                    )}
+                    <div>
+                      <label htmlFor="signup-role" className={labelBase}>
+                        Role <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        id="signup-role"
+                        name="role"
+                        disabled={!isKm100Company}
+                        value={isKm100Company ? role : "staff"}
+                        onChange={(e) => setRole(e.target.value as UserRole)}
+                        className={`${inputBase} disabled:opacity-60 disabled:cursor-not-allowed`}
+                      >
+                        <option value="staff">Staff</option>
+                        {isKm100Company && (
+                          <option value="instructor">
+                            Training Instructor
+                          </option>
+                        )}
+                        {isKm100Company && !adminExists && (
+                          <option value="admin">Property Custodian</option>
+                        )}
+                      </select>
+                    </div>
                   </div>
 
                   {/* Institutional Security Passkey Field */}
                   <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <label
-                        htmlFor="signup-passkey"
-                        className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5"
-                      >
-                        <KeyRound
-                          size={13}
-                          className="text-primary-700 dark:text-primary-400"
-                        />
-                        {role === "instructor"
-                          ? "Training Instructor Authorization Passkey"
-                          : role === "admin"
-                            ? "Custodian Authorization Passkey"
-                            : "Staff Authorization Passkey"}
-                      </label>
-                    </div>
-                    <div className="relative">
-                      <Key
-                        size={16}
-                        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
-                      />
+                    <label htmlFor="signup-passkey" className={labelBase}>
+                      {role === "instructor"
+                        ? "Instructor passkey"
+                        : role === "admin"
+                          ? "Custodian passkey"
+                          : "Staff passkey"}{" "}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <div className={inputGroup}>
+                      <span className={inputGroupIcon}>
+                        <Key size={15} />
+                      </span>
                       <input
                         id="signup-passkey"
                         type={showPasskey ? "text" : "password"}
                         required
                         autoComplete="off"
-                        placeholder={
-                          role === "instructor"
-                            ? "Enter Training Instructor passkey"
-                            : role === "admin"
-                              ? "Enter Custodian passkey"
-                              : "Enter Staff passkey"
-                        }
+                        placeholder="Enter authorization passkey"
                         value={passkey}
                         onChange={(e) => setPasskey(e.target.value)}
-                        className={`${inputWithAction} font-sans font-medium tracking-wide`}
+                        className={inputGroupField}
                       />
                       <button
                         type="button"
@@ -1226,9 +949,9 @@ export const LoginScreen: React.FC<Props> = ({
                           showPasskey ? "Hide passkey" : "Show passkey"
                         }
                         aria-pressed={showPasskey}
-                        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 cursor-pointer"
+                        className={inputGroupAction}
                       >
-                        {showPasskey ? <Eye size={16} /> : <EyeOff size={16} />}
+                        {showPasskey ? <Eye size={15} /> : <EyeOff size={15} />}
                       </button>
                     </div>
                   </div>
@@ -1779,6 +1502,74 @@ export const LoginScreen: React.FC<Props> = ({
         </section>
       </div>
 
+      {/* Footer Toggle + Member Companies Strip */}
+      <div className="relative z-10 mt-5 w-full max-w-[440px] text-center">
+        {(mode === "signin" || mode === "signup") && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {mode === "signin" ? (
+              adminExists ? (
+                "Need your account credentials? Contact your Property Custodian."
+              ) : (
+                <>
+                  No Property Custodian yet?{" "}
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signup")}
+                    className="font-semibold text-slate-800 dark:text-slate-200 hover:underline cursor-pointer"
+                  >
+                    Create Custodian account
+                  </button>
+                </>
+              )
+            ) : (
+              <>
+                Already have an account?{" "}
+                <button
+                  type="button"
+                  onClick={() => switchMode("signin")}
+                  className="font-semibold text-slate-800 dark:text-slate-200 hover:underline cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </>
+            )}
+          </p>
+        )}
+
+        <div className="mt-4 border-t border-slate-200/80 dark:border-slate-800 pt-4">
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+            Member Companies
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {LOGIN_LOGOS.map((facility) => {
+              const badgeLabel = MEMBER_BADGE_LABELS[facility.id];
+              return (
+                <div
+                  key={facility.id}
+                  title={facility.fullName}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 shadow-xs"
+                >
+                  <img
+                    src={facility.logo}
+                    alt={facility.shortName}
+                    className={
+                      isEmblemLogo(facility.id)
+                        ? "h-5 w-5 shrink-0 object-contain"
+                        : "h-4 w-auto shrink-0 object-contain"
+                    }
+                  />
+                  {badgeLabel && (
+                    <span className="text-[11px] font-bold tracking-tight text-slate-700 dark:text-slate-200">
+                      {badgeLabel}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       {/* Acceptable Use Policy Institutional Modal */}
       {showPolicyModal && (
         <div
@@ -1935,8 +1726,20 @@ export const LoginScreen: React.FC<Props> = ({
 };
 
 // Ã¢â€â‚¬Ã¢â€â‚¬ Organized Auth Styles (Placed Below Component for Easy Debugging)
+const inputGroup =
+  "flex w-full items-stretch overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs transition-all focus-within:border-slate-400 dark:focus-within:border-slate-500 focus-within:ring-2 focus-within:ring-slate-900/10";
+
+const inputGroupIcon =
+  "flex w-10 shrink-0 items-center justify-center border-r border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-400 dark:text-slate-400";
+
+const inputGroupField =
+  "min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
+
+const inputGroupAction =
+  "flex w-10 shrink-0 items-center justify-center border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-500 cursor-pointer";
+
 const inputBase =
-  "w-full rounded-md border border-slate-300/80 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 transition-all focus:border-primary-600 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-primary-500/15 shadow-sm disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10 shadow-xs disabled:cursor-not-allowed disabled:opacity-60";
 
 const inputWithIcon = `${inputBase} pl-10`;
 
@@ -1946,4 +1749,4 @@ const labelBase =
   "mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300";
 
 const primaryButton =
-  "flex w-full items-center justify-center gap-2 rounded-md bg-primary-700 hover:bg-primary-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer";
+  "flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-500/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer";

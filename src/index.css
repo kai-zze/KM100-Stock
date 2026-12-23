@@ -4,18 +4,18 @@
 
 @layer base {
   :root {
-    /* Dynamic brand accent â€” swapped at runtime from the selected facility/org */
-    --primary-50: 253 240 227;
-    --primary-100: 252 224 198;
-    --primary-200: 250 198 153;
-    --primary-300: 248 172 106;
-    --primary-400: 246 150 67;
-    --primary-500: 245 130 32;
-    --primary-600: 221 117 29;
-    --primary-700: 180 83 9;
-    --primary-800: 155 71 8;
-    --primary-900: 130 60 6;
-    --primary-950: 94 43 5;
+    /* Unified HRIS Slate-Navy workspace palette */
+    --primary-50: 241 245 249;
+    --primary-100: 226 232 240;
+    --primary-200: 203 213 225;
+    --primary-300: 148 163 184;
+    --primary-400: 100 116 139;
+    --primary-500: 71 85 105;
+    --primary-600: 51 65 85;
+    --primary-700: 30 41 59;
+    --primary-800: 15 23 42;
+    --primary-900: 15 23 42;
+    --primary-950: 2 6 23;
   }
 
   .auth-palette {
@@ -43,6 +43,7 @@
   [class*="overflow-y-auto"] {
     scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -117,7 +118,7 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1,
@@ -217,8 +218,7 @@
   }
 }
 .animate-view-transition {
-  animation: viewFadeSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: opacity, transform;
+  animation: viewFadeSlide 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes slideDown {

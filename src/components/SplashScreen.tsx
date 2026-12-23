@@ -13,10 +13,6 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     className={`fixed inset-0 z-50 flex h-[100dvh] w-full select-none flex-col items-center justify-center overflow-hidden bg-slate-50 px-6 text-center font-heading transition-opacity duration-[400ms] ease-out ${
       isFading ? "pointer-events-none opacity-0" : "opacity-100"
     }`}
-    style={{
-      background:
-        "radial-gradient(ellipse at 50% 42%, #ffffff 0%, #f8fafc 58%, #eef2f7 100%)",
-    }}
     aria-busy="true"
     aria-label="Loading KM100 Inventory Management System"
   >
@@ -33,7 +29,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     />
     <div
       aria-hidden="true"
-      className="absolute left-0 right-0 top-0 h-[3px] bg-[#f37021] shadow-[0_0_20px_rgba(243,112,33,0.55)]"
+      className="absolute left-0 right-0 top-0 h-[3px] bg-[#f37021]"
     />
 
     <div className="relative flex flex-col items-center">

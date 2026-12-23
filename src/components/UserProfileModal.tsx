@@ -11,13 +11,21 @@ import {
   Check,
   KeyRound,
   RotateCcw,
+  UserPlus,
 } from "lucide-react";
-import { AppUser } from "../types/inventory";
+import {
+  AppUser,
+  AuditStaffMember,
+  DEFAULT_FACILITIES,
+  DEFAULT_FACILITY_ID,
+} from "../types/inventory";
 import {
   updateUserProfile,
   getInstitutionalPasskeys,
   updateInstitutionalPasskeys,
   resetInstitutionalPasskeys,
+  provisionAccountByCustodian,
+  listInstitutionalStaff,
 } from "../utils/auth";
 
 interface Props {
@@ -35,7 +43,9 @@ export const UserProfileModal: React.FC<Props> = ({
   onUserUpdated,
   onPasswordChanged,
 }) => {
-  const [activeTab, setActiveTab] = useState<"profile" | "passkeys">("profile");
+  const [activeTab, setActiveTab] = useState<
+    "profile" | "accounts" | "passkeys"
+  >("profile");
   const [fullName, setFullName] = useState(currentUser.fullName || "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -44,6 +54,18 @@ export const UserProfileModal: React.FC<Props> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  // Custodian account provisioning state (Admin only)
+  const [staffMembers, setStaffMembers] = useState<AuditStaffMember[]>([]);
+  const [empName, setEmpName] = useState("");
+  const [empEmail, setEmpEmail] = useState("");
+  const [empCompany, setEmpCompany] = useState(DEFAULT_FACILITY_ID);
+  const [empRole, setEmpRole] = useState<"staff" | "instructor">("staff");
+  const [empPassword, setEmpPassword] = useState("");
+  const [showEmpPassword, setShowEmpPassword] = useState(false);
+  const [isCreatingAccount, setIsCreatingAccount] = useState(false);
+  const [accountErrorMsg, setAccountErrorMsg] = useState("");
+  const [accountSuccessMsg, setAccountSuccessMsg] = useState("");
 
   // Role passkey state (Admin only) - keep inputs empty by default
   const [staffPasskey, setStaffPasskey] = useState("");
@@ -70,6 +92,19 @@ export const UserProfileModal: React.FC<Props> = ({
       setShowInstructorPasskey(false);
       setPasskeyErrorMsg("");
       setPasskeySuccessMsg("");
+      setEmpName("");
+      setEmpEmail("");
+      setEmpCompany(DEFAULT_FACILITY_ID);
+      setEmpRole("staff");
+      setEmpPassword("");
+      setShowEmpPassword(false);
+      setAccountErrorMsg("");
+      setAccountSuccessMsg("");
+      if (currentUser.role === "admin") {
+        listInstitutionalStaff()
+          .then(setStaffMembers)
+          .catch(() => {});
+      }
     }
   }, [isOpen, currentUser]);
 
@@ -241,6 +276,8 @@ export const UserProfileModal: React.FC<Props> = ({
             <div className="p-2 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400">
               {activeTab === "passkeys" ? (
                 <KeyRound size={18} />
+              ) : activeTab === "accounts" ? (
+                <UserPlus size={18} />
               ) : (
                 <User size={18} />
               )}
@@ -252,12 +289,16 @@ export const UserProfileModal: React.FC<Props> = ({
               >
                 {activeTab === "passkeys"
                   ? "Role Passkeys"
-                  : "Account Settings"}
+                  : activeTab === "accounts"
+                    ? "Employee Accounts"
+                    : "Account Settings"}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {activeTab === "passkeys"
                   ? "Manage the separate Staff and Training Instructor registration passkeys"
-                  : "Update your display name and security credentials"}
+                  : activeTab === "accounts"
+                    ? "Create staff & instructor credentials and view active personnel"
+                    : "Update your display name and security credentials"}
               </p>
             </div>
           </div>
@@ -304,7 +345,7 @@ export const UserProfileModal: React.FC<Props> = ({
           <div
             role="tablist"
             aria-label="Account settings sections"
-            className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1"
+            className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1"
           >
             <button
               type="button"
@@ -315,14 +356,42 @@ export const UserProfileModal: React.FC<Props> = ({
                 setErrorMsg("");
                 setSuccessMsg("");
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "profile"
                   ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-bold"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <User size={13} />
-              <span>Profile &amp; Password</span>
+              <span>Profile</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "accounts"}
+              onClick={() => {
+                setActiveTab("accounts");
+                setAccountErrorMsg("");
+                setAccountSuccessMsg("");
+                listInstitutionalStaff()
+                  .then(setStaffMembers)
+                  .catch(() => {});
+              }}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === "accounts"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-bold"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <UserPlus
+                size={13}
+                className={
+                  activeTab === "accounts"
+                    ? "text-primary-700 dark:text-primary-400"
+                    : "text-slate-500 dark:text-slate-400"
+                }
+              />
+              <span>Accounts</span>
             </button>
             <button
               type="button"
@@ -333,7 +402,7 @@ export const UserProfileModal: React.FC<Props> = ({
                 setPasskeyErrorMsg("");
                 setPasskeySuccessMsg("");
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "passkeys"
                   ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-bold"
                   : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -347,7 +416,7 @@ export const UserProfileModal: React.FC<Props> = ({
                     : "text-slate-500 dark:text-slate-400"
                 }
               />
-              <span>Role Passkeys</span>
+              <span>Passkeys</span>
             </button>
           </div>
         )}
@@ -716,6 +785,208 @@ export const UserProfileModal: React.FC<Props> = ({
               </div>
             </div>
           </form>
+        )}
+
+        {/* Tab 3: Custodian Employee Account Provisioning */}
+        {activeTab === "accounts" && currentUser.role === "admin" && (
+          <div className="space-y-4">
+            {accountErrorMsg && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-xs font-medium text-rose-700 dark:text-rose-400">
+                {accountErrorMsg}
+              </div>
+            )}
+            {accountSuccessMsg && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                <CheckCircle2 size={15} className="shrink-0" />
+                <span>{accountSuccessMsg}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAccountErrorMsg("");
+                setAccountSuccessMsg("");
+                setIsCreatingAccount(true);
+                try {
+                  const res = await provisionAccountByCustodian({
+                    fullName: empName,
+                    email: empEmail,
+                    password: empPassword,
+                    role:
+                      empCompany === DEFAULT_FACILITY_ID ? empRole : "staff",
+                    facilityId: empCompany,
+                  });
+                  if (res.success && res.user) {
+                    setAccountSuccessMsg(
+                      `Created account for ${res.user.fullName} (${res.user.email}).`,
+                    );
+                    setEmpName("");
+                    setEmpEmail("");
+                    setEmpPassword("");
+                    listInstitutionalStaff()
+                      .then(setStaffMembers)
+                      .catch(() => {});
+                  } else {
+                    setAccountErrorMsg(
+                      res.error || "Unable to create employee account.",
+                    );
+                  }
+                } finally {
+                  setIsCreatingAccount(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={empName}
+                    onChange={(e) => setEmpName(e.target.value)}
+                    placeholder="Juan Dela Cruz"
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Work Email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={empEmail}
+                    onChange={(e) => setEmpEmail(e.target.value)}
+                    placeholder="name@company.com"
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Company
+                  </label>
+                  <select
+                    value={empCompany}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setEmpCompany(next);
+                      if (next !== DEFAULT_FACILITY_ID) setEmpRole("staff");
+                    }}
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+                  >
+                    {DEFAULT_FACILITIES.map((fac) => (
+                      <option key={fac.id} value={fac.id}>
+                        {fac.fullName || fac.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Role
+                  </label>
+                  <select
+                    disabled={empCompany !== DEFAULT_FACILITY_ID}
+                    value={
+                      empCompany === DEFAULT_FACILITY_ID ? empRole : "staff"
+                    }
+                    onChange={(e) =>
+                      setEmpRole(e.target.value as "staff" | "instructor")
+                    }
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:opacity-60"
+                  >
+                    <option value="staff">Staff</option>
+                    {empCompany === DEFAULT_FACILITY_ID && (
+                      <option value="instructor">Training Instructor</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Temporary Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showEmpPassword ? "text" : "password"}
+                    required
+                    value={empPassword}
+                    onChange={(e) => setEmpPassword(e.target.value)}
+                    placeholder="Min 8 chars, upper, lower & number"
+                    className="w-full px-3 pr-10 py-2 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary-500/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEmpPassword((prev) => !prev)}
+                    aria-label={
+                      showEmpPassword ? "Hide password" : "Show password"
+                    }
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
+                  >
+                    {showEmpPassword ? <Eye size={15} /> : <EyeOff size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={isCreatingAccount}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary-700 hover:bg-primary-800 text-white shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <UserPlus size={14} />
+                  <span>
+                    {isCreatingAccount
+                      ? "Creating..."
+                      : "Create Employee Account"}
+                  </span>
+                </button>
+              </div>
+            </form>
+
+            {/* Registered Staff Directory */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Registered Personnel ({staffMembers.length})
+                </span>
+              </div>
+              <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
+                {staffMembers.length === 0 ? (
+                  <p className="p-3 text-xs text-slate-500 dark:text-slate-400 text-center">
+                    No personnel accounts found yet.
+                  </p>
+                ) : (
+                  staffMembers.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {m.fullName}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {m.email}
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-slate-200/80 dark:bg-slate-700 px-2 py-0.5 text-[11px] font-semibold capitalize text-slate-700 dark:text-slate-200">
+                        {m.role === "admin" ? "Custodian" : m.role}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>

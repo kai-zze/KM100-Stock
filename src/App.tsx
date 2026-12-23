@@ -40,6 +40,7 @@ import { OverviewDashboard } from "./components/OverviewDashboard";
 import { InventoryTable } from "./components/InventoryTable";
 import { BulkActionBar } from "./components/BulkActionBar";
 import { ColumnsVisibilityMenu } from "./components/ColumnsVisibilityMenu";
+import { SpreadsheetActionsMenu } from "./components/SpreadsheetActionsMenu";
 import { LoginScreen } from "./components/LoginScreen";
 import { SplashScreen } from "./components/SplashScreen";
 import { ModalSkeleton } from "./components/SkeletonLoader";
@@ -458,20 +459,15 @@ export function App() {
   const [selectedRoomId, setSelectedRoomId] = useState<string>("ALL");
   const mainContentRef = useRef<HTMLElement>(null);
 
-  // Recolour the whole UI accent palette to match the selected company.
-  // The Property Custodian gets a dedicated accent while viewing all facilities.
+  // Keep the workspace UI aligned with the unified HRIS Slate-Navy palette
+  // across all companies; tenant identity is shown via the header logo & selector.
   useLayoutEffect(() => {
-    const isCustodianAllFacilities =
-      currentUser?.role === "admin" && selectedFacilityId === "ALL";
-    const activeFacility =
-      selectedFacilityId !== "ALL"
-        ? getFacility(selectedFacilityId, facilities)
-        : null;
-    applyTenantTheme(
-      isCustodianAllFacilities
-        ? CUSTODIAN_ALL_FACILITIES_ACCENT
-        : getFacilityAccent(activeFacility),
-    );
+    applyTenantTheme({
+      accent: "#334155",
+      strong: "#1e293b",
+      soft: "#f1f5f9",
+      ink: "#0f172a",
+    });
   }, [selectedFacilityId, facilities, currentUser?.role]);
 
   // Borrowing & tickets are exclusive to KM100; hide and exit the view for
@@ -2589,6 +2585,22 @@ export function App() {
                           }
                         />
                       </div>
+
+                      {/* Spreadsheet Import/Export & Print */}
+                      <SpreadsheetActionsMenu
+                        isAdmin={currentUser?.role === "admin"}
+                        selectedRoomName={
+                          selectedRoomId === "ALL"
+                            ? "All Rooms"
+                            : currentRoom?.name
+                        }
+                        onExportExcel={handleExportExcel}
+                        onExportCsv={() =>
+                          downloadInventoryCsv(filteredItems, rooms, columns)
+                        }
+                        onDownloadTemplate={handleDownloadTemplate}
+                        onTriggerUploadExcel={handleTriggerUploadExcel}
+                      />
                     </div>
 
                     {/* Reset Filters Button */}

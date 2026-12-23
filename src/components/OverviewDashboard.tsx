@@ -101,9 +101,13 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                 <button
                   type="button"
                   onClick={onOpenBarcodeScanner}
-                  className="flex-1 sm:flex-none flex cursor-pointer items-center justify-center gap-2 rounded-md border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 shadow-sm transition-all hover:bg-amber-100/80 dark:hover:bg-amber-950/50 sm:px-4 sm:py-2.5 sm:text-sm"
+                  className="flex-1 sm:flex-none flex cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition-colors hover:bg-slate-50 hover:border-slate-300 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 sm:px-4 sm:py-2.5 sm:text-sm"
                 >
-                  <QrCode size={16} /> Scan QR Code
+                  <QrCode
+                    size={16}
+                    className="text-slate-500 dark:text-slate-400"
+                  />{" "}
+                  Scan QR Code
                 </button>
               )}
               <button
@@ -190,8 +194,16 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                       return (
                         <div
                           key={room.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => onSelectRoom(room.id)}
-                          className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 cursor-pointer"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onSelectRoom(room.id);
+                            }
+                          }}
+                          className="group flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors transition-shadow hover:border-slate-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 focus-visible:border-primary-500 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 cursor-pointer"
                         >
                           <div>
                             <div className="mb-3 flex items-start justify-between gap-2">
@@ -215,12 +227,12 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                                   Items
                                 </p>
                                 <p
-                                  className={`mt-1.5 font-heading font-extrabold tabular-nums tracking-tight text-slate-900 dark:text-white leading-none ${
+                                  className={`mt-1.5 font-heading font-bold tabular-nums tracking-tight text-slate-900 dark:text-white leading-none ${
                                     counts.unique >= 100000
-                                      ? "text-xl sm:text-2xl"
+                                      ? "text-lg sm:text-xl"
                                       : counts.unique >= 10000
-                                        ? "text-2xl sm:text-3xl"
-                                        : "text-3xl sm:text-4xl"
+                                        ? "text-xl sm:text-2xl"
+                                        : "text-2xl sm:text-[1.75rem]"
                                   }`}
                                   title={`${counts.unique.toLocaleString()} items`}
                                 >
@@ -232,12 +244,12 @@ export const OverviewDashboard: React.FC<Props> = React.memo(
                                   Units
                                 </p>
                                 <p
-                                  className={`mt-1.5 font-heading font-extrabold tabular-nums tracking-tight text-slate-900 dark:text-white leading-none ${
+                                  className={`mt-1.5 font-heading font-bold tabular-nums tracking-tight text-slate-900 dark:text-white leading-none ${
                                     counts.totalQty >= 1000000
-                                      ? "text-xl sm:text-2xl"
+                                      ? "text-lg sm:text-xl"
                                       : counts.totalQty >= 100000
-                                        ? "text-2xl sm:text-3xl"
-                                        : "text-3xl sm:text-4xl"
+                                        ? "text-xl sm:text-2xl"
+                                        : "text-2xl sm:text-[1.75rem]"
                                   }`}
                                   title={`${counts.totalQty.toLocaleString()} units`}
                                 >

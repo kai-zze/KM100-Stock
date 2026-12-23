@@ -13,6 +13,7 @@ import {
   hasLocalAdminAccount,
   checkAdminAccountExists,
   clearLocalAdminAccounts,
+  provisionAccountByCustodian,
 } from "../auth";
 
 // Mock Supabase so unit tests never hit the live database or create dummy accounts in cloud Auth
@@ -51,6 +52,14 @@ vi.mock("../supabaseClient", () => {
       url: "https://mock.supabase.co",
       anonKey: "mock-key",
     },
+    createEphemeralSupabaseClient: () => ({
+      auth: {
+        signUp: vi.fn().mockResolvedValue({
+          data: { user: { id: "mock-ephemeral-user-id" } },
+          error: null,
+        }),
+      },
+    }),
   };
 });
 
@@ -344,6 +353,50 @@ describe("KM100 Authentication System with Institutional Passkeys", () => {
       expect(defaults.staffPasskey).toBe("KM100-STAFF-2026");
       expect(defaults.instructorPasskey).toBe("KM100-INSTRUCTOR-2026");
       expect(getInstitutionalPasskeys().staffPasskey).toBe("KM100-STAFF-2026");
+    });
+  });
+
+  describe("Custodian-Provisioned Accounts", () => {
+    it("blocks non-admin users from provisioning accounts", async () => {
+      await registerAccount({
+        fullName: "Regular Staff",
+        email: "staff1@km100.edu.ph",
+        password: "Password123",
+        role: "staff",
+        passkey: "KM100-STAFF-2026",
+      });
+
+      const res = await provisionAccountByCustodian({
+        fullName: "New Hire",
+        email: "newhire@km100.edu.ph",
+        password: "Password123",
+        role: "staff",
+      });
+      expect(res.success).toBe(false);
+      expect(res.error).toContain("Only the Property Custodian");
+    });
+
+    it("allows the Property Custodian to provision Staff without overwriting their own session", async () => {
+      await registerAccount({
+        fullName: "Main Custodian",
+        email: "custodian@km100.edu.ph",
+        password: "Password123",
+        role: "admin",
+        passkey: "KM100-2026",
+      });
+
+      const res = await provisionAccountByCustodian({
+        fullName: "Provisioned Staff",
+        email: "pstaff@km100.edu.ph",
+        password: "Password123",
+        role: "staff",
+      });
+      expect(res.success).toBe(true);
+      expect(res.user?.email).toBe("pstaff@km100.edu.ph");
+      expect(res.user?.role).toBe("staff");
+      // Custodian stays signed in
+      expect(getStoredUser()?.email).toBe("custodian@km100.edu.ph");
+      expect(getStoredUser()?.role).toBe("admin");
     });
   });
 });

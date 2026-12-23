@@ -74,7 +74,7 @@ const QuantityInput: React.FC<QuantityInputProps> = ({
       style={{
         width: `${Math.max(3, (isFocused ? draft : String(value)).length + 1)}ch`,
       }}
-      className="min-w-[2.75rem] max-w-[6rem] px-1.5 py-0.5 text-center font-bold tabular-nums text-xs sm:text-sm text-slate-900 dark:text-white bg-transparent border-0 focus:outline-none focus:bg-white dark:focus:bg-slate-700 focus:ring-1 focus:ring-primary-500 rounded transition-all"
+      className="min-w-[2.75rem] max-w-[6rem] px-1.5 py-0.5 text-center font-bold tabular-nums text-xs sm:text-sm text-slate-900 dark:text-white bg-transparent border-0 focus:outline-none focus:bg-white dark:focus:bg-slate-700 focus:ring-1 focus:ring-primary-500 rounded transition-colors"
     />
   );
 };
@@ -178,17 +178,27 @@ export const InventoryTable: React.FC<Props> = ({
       );
     };
 
+    let rafId: number | null = null;
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateVisibleRange();
+      });
+    };
+
     updateVisibleRange();
-    scrollRoot.addEventListener("scroll", updateVisibleRange, {
+    scrollRoot.addEventListener("scroll", scheduleUpdate, {
       passive: true,
     });
-    window.addEventListener("resize", updateVisibleRange);
-    const resizeObserver = new ResizeObserver(updateVisibleRange);
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    const resizeObserver = new ResizeObserver(scheduleUpdate);
     resizeObserver.observe(scrollRoot);
 
     return () => {
-      scrollRoot.removeEventListener("scroll", updateVisibleRange);
-      window.removeEventListener("resize", updateVisibleRange);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      scrollRoot.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
       resizeObserver.disconnect();
     };
   }, [items.length, scrollContainerRef]);
@@ -209,8 +219,8 @@ export const InventoryTable: React.FC<Props> = ({
       {/* Mobile Horizontal Scroll Indicator Banner */}
       <div className="sm:hidden px-3 py-1.5 bg-primary-50/70 dark:bg-primary-950/30 text-[11px] text-primary-800 dark:text-primary-300 flex items-center justify-between border-b border-primary-100 dark:border-primary-900/40 select-none">
         <span className="font-medium flex items-center gap-1.5">
-          <span>No value</span> Swipe horizontally to view all columns &amp;
-          actions
+          <span aria-hidden="true">↔</span> Swipe horizontally to view all
+          columns &amp; actions
         </span>
         <span className="font-bold text-primary-700 dark:text-primary-400">
           ({items.length.toLocaleString()} items)

@@ -66,7 +66,10 @@ export const InventoryBarChart: React.FC<Props> = React.memo(
         if (!barEl) return;
         const targetLeft =
           barEl.offsetLeft - container.clientWidth / 2 + barEl.offsetWidth / 2;
-        container.scrollLeft = Math.max(0, targetLeft);
+        container.scrollTo({
+          left: Math.max(0, targetLeft),
+          behavior: "smooth",
+        });
       });
       return () => cancelAnimationFrame(rafId);
     }, [granularity, effectiveYear, data.length]);

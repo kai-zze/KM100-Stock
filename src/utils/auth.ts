@@ -6,7 +6,7 @@ import {
   UserRole,
 } from "../types/inventory";
 import { ORGANIZATION } from "../config/organization";
-import { supabase } from "./supabaseClient";
+import { createEphemeralSupabaseClient, supabase } from "./supabaseClient";
 
 const AUTH_STORAGE_KEY = "km100_auth_user_v1";
 const REGISTERED_ACCOUNTS_KEY = "km100_registered_accounts_v1";
@@ -730,6 +730,171 @@ export async function registerAccount(input: {
   };
   setStoredUser(appUser);
   return { success: true, user: appUser };
+}
+
+/**
+ * Allows the signed-in Property Custodian (admin) to create Staff or
+ * Training Instructor accounts without overwriting their own session.
+ */
+export async function provisionAccountByCustodian(input: {
+  fullName: string;
+  email: string;
+  password: string;
+  role: "staff" | "instructor";
+  facilityId?: string;
+}): Promise<{ success: boolean; user?: AppUser; error?: string }> {
+  const actor = getStoredUser();
+  if (!actor || actor.role !== "admin") {
+    return {
+      success: false,
+      error: "Only the Property Custodian can create employee accounts.",
+    };
+  }
+
+  const fullName = (input.fullName || "").trim();
+  const email = (input.email || "").trim().toLowerCase();
+  const password = input.password || "";
+  const role: UserRole = input.role === "instructor" ? "instructor" : "staff";
+  const facilityId = input.facilityId || DEFAULT_FACILITY_ID;
+
+  if (!DEFAULT_FACILITIES.some((facility) => facility.id === facilityId)) {
+    return { success: false, error: "Please select a valid company." };
+  }
+  if (role === "instructor" && facilityId !== DEFAULT_FACILITY_ID) {
+    return {
+      success: false,
+      error: "Training Instructor accounts are only available for KM100.",
+    };
+  }
+  if (fullName.length < 2) {
+    return { success: false, error: "Please enter the employee's full name." };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return {
+      success: false,
+      error: "Please enter a valid work email address.",
+    };
+  }
+  if (
+    password.length < 8 ||
+    !/[a-z]/.test(password) ||
+    !/[A-Z]/.test(password) ||
+    !/\d/.test(password)
+  ) {
+    return {
+      success: false,
+      error:
+        "Password must be at least 8 characters and include uppercase, lowercase, and numbers.",
+    };
+  }
+
+  const accounts = readRegisteredAccounts();
+  if (accounts.some((a) => a.email.toLowerCase() === email)) {
+    return {
+      success: false,
+      error: "An account with this email already exists.",
+    };
+  }
+
+  try {
+    const { data: existingProfile } = await supabase
+      .from("profiles")
+      .select("id")
+      .ilike("email", email)
+      .maybeSingle();
+    if (existingProfile) {
+      return {
+        success: false,
+        error: "An account with this email already exists.",
+      };
+    }
+  } catch {
+    // Offline fallback
+  }
+
+  let salt: string;
+  let passwordHash: string;
+  try {
+    salt = createSalt();
+    passwordHash = await hashPassword(password, salt);
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Secure browser cryptography is required.",
+    };
+  }
+
+  const activePasskeys = getInstitutionalPasskeys();
+  const rolePasskey =
+    role === "instructor"
+      ? activePasskeys.instructorPasskey
+      : activePasskeys.staffPasskey;
+
+  let createdUserId = `usr-${role}-${Date.now().toString(36)}`;
+  try {
+    const ephemeral = createEphemeralSupabaseClient();
+    const { data: authData, error: authError } = await ephemeral.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          role,
+          facility_id: facilityId,
+          passkey: rolePasskey,
+        },
+      },
+    });
+    if (authError) {
+      return {
+        success: false,
+        error: authError.message || "Unable to create cloud account.",
+      };
+    }
+    if (authData?.user?.id) {
+      createdUserId = authData.user.id;
+      try {
+        await supabase.from("profiles").upsert({
+          id: createdUserId,
+          email,
+          full_name: fullName,
+          role,
+          facility_id: facilityId,
+          updated_at: new Date().toISOString(),
+        });
+      } catch {
+        // Trigger handles profile creation
+      }
+    }
+  } catch {
+    // Offline fallback
+  }
+
+  const account: RegisteredAccount = {
+    id: createdUserId,
+    email,
+    fullName,
+    role,
+    facilityId,
+    salt,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+  writeRegisteredAccounts([...accounts, account]);
+
+  return {
+    success: true,
+    user: {
+      id: account.id,
+      email: account.email,
+      role: account.role,
+      fullName: account.fullName,
+      facilityId: account.facilityId,
+    },
+  };
 }
 
 export async function loginWithCredentials(
